@@ -32,15 +32,15 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:6px 8px}.head b{display:block;font-size:19px;line-height:1.2}
 #status{color:var(--soft);font-size:14px;padding-bottom:10px}
 /* glavna kartica */
-#sky{--a:#1f6fae;--b:#6fb2dc;position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,var(--a),var(--b));border-radius:28px;padding:20px 18px 96px;margin-bottom:12px}
+#sky{--a:#1f6fae;--b:#6fb2dc;position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,var(--a),var(--b));border-radius:28px;padding:20px 18px max(96px,24%);container-type:inline-size;margin-bottom:12px}
 #sky.gray{--a:#3b5164;--b:#66808f}#sky.night{--a:#0e1832;--b:#43386f}#sky.night.gray{--a:#101b31;--b:#3a4a63}
-#sky>*{position:relative}#land{position:absolute!important;left:0;bottom:0;width:100%;height:92px}
+#sky>*{position:relative}#land{position:absolute!important;left:0;bottom:0;width:100%;height:max(92px,23.75cqw)}
 #sky h1{font-size:30px;line-height:1.1}
 .mid{display:flex;gap:14px;align-items:center;margin:10px 0 16px}#temp{flex:none;font-size:76px;font-weight:600;line-height:1;letter-spacing:-.04em}#cond{font-weight:700;font-size:18px;line-height:1.25}
 #pic{margin-left:auto;flex:none}#pic svg{width:68px;height:68px}
 #tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}#tiles div{background:#0b1c3699;border:1px solid #ffffff2e;border-radius:18px;padding:10px 14px}#tiles dt{color:#fff}#tiles dd{font-size:21px;font-weight:700;line-height:1.3}
 #sunl,#measl{font-size:14px;margin-top:12px}#measl{border-top:1px solid #ffffff40;padding-top:10px}
-#alerts p,#alerts ul{margin:0 0 6px}#alerts ul{list-style:none;padding:0}#alerts>:last-child{margin-bottom:0}
+#alerts p,#alerts ul{margin:0 0 6px}#alerts ul{list-style:none;padding:0}#alerts>:last-child{margin-bottom:0}#alertbox.calm{padding:11px 16px}#alertbox.calm h2{display:none}#alertbox.calm p{color:var(--soft);font-size:15px}
 #alerts li{padding:12px 14px;border-radius:12px;margin-bottom:8px;color:#17232e;background:#ffd84d}#alerts li.l3{background:#ff9d3c}#alerts li.l4{background:#c62828;color:#fff}#alerts li b{display:block}
 #bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:10px 0 6px}#bars div{text-align:center;font-size:12px;color:var(--soft)}#bars span{display:flex;align-items:flex-end;height:44px;border-bottom:3px solid var(--line)}#bars i{flex:1;background:var(--cold);border-radius:3px 3px 0 0}
 #hours{overflow-x:auto;margin:0 -16px;padding:0 16px 6px}#hgrid{display:grid;grid-auto-flow:column;grid-auto-columns:58px;width:max-content;text-align:center;font-size:14px}#hgrid svg{width:34px;height:34px;margin:4px auto}#hours small{display:block;color:var(--soft);font-size:13px;line-height:1.3}#hline text{font:600 15px Figtree,system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
@@ -86,7 +86,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 <div class="mid"><div id="temp"></div><div><p id="cond"></p><p id="extra"></p><p id="lohi"></p></div><div id="pic"></div></div>
 <dl id="tiles"></dl><p id="sunl"></p><p id="measl" hidden></p>
 </header>
-<section class="card"><h2>Opozorila</h2><div id="alerts"></div></section>
+<section class="card" id="alertbox"><h2>Opozorila</h2><div id="alerts"></div></section>
 <section class="card" id="soon" hidden><h2 id="soonh"></h2><div id="bars"></div><p class="note">Padavine v mm na 15 minut, Open-Meteo.</p></section>
 <section class="card" id="hourly" hidden><h2 id="hoursh">Naslednjih 24 ur</h2><div id="hours" tabindex="0" role="region" aria-label="Napoved po urah"><div id="hgrid"></div></div></section>
 <details class="card" id="actbox"><summary>Najboljši čas za aktivnosti</summary><div><dl class="acts" id="acts"></dl></div></details>
@@ -107,7 +107,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 <section class="card"><div class="row"><label for="theme"><b>Videz</b></label><select id="theme"><option value="">Samodejno</option><option value="light">Svetlo</option><option value="dark">Temno</option></select></div></section>
 <section class="card"><h2 id="srch">Viri in točnost</h2><p id="srcp"></p><dl class="more" id="srcl" style="margin-top:12px"></dl><ul id="srcs"></ul><p class="note" id="srcm"></p></section>
 <details class="card"><summary>Stanje virov</summary><div><table class="state"><tbody id="state"></tbody></table></div></details>
-<details class="card"><summary>Od kod prihajajo podatki?</summary><div class="note"><p>Točka napovedi: 45,9313° S, 15,6786° V. Napoved je izračun modela, ne meritev v vasi. ARSO nima ločene napovedi za Kapele, zato je njegova za Brežice, približno 7 km stran. DHMZ napoveduje za Zaprešić, približno 13 km stran.</p>
+<details class="card"><summary>Od kod prihajajo podatki?</summary><div class="note"><p>Točka napovedi: 45,9313° S, 15,6786° V. Napoved je izračun modela, ne meritev v vasi. ARSO nima ločene napovedi za Kapele, zato je njegova za Brežice, približno 7 km stran. DHMZ napoveduje za Zaprešić, približno 13 km stran. Opozorila ARSO veljajo za jugovzhodno Slovenijo.</p>
 <p style="margin-top:8px">Viri: Agencija RS za okolje (<a href="https://vreme.arso.gov.si/">ARSO vreme</a>), <a href="https://meteo.hr/">DHMZ</a> in <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Lega Lune, planetov in zvezd je izračunana v aplikaciji in je približna.</p></div></details></div>
 </main>
 <script>
@@ -248,22 +248,22 @@ tab(TABS.includes(location.hash.slice(1))?location.hash.slice(1):'danes');
 const drawSources=d=>{
  const top=rank(d,1),rr=rainRank(d),n=Math.max(0,...Object.values(d.score?.[1]||{}).map(q=>q.n)),sum=top.reduce((a,q)=>a+1/Math.max(.2,q[1].e)**2,0),live=ALL.filter(k=>has(d,k));
  $('srch').textContent=top.length?`Najtočnejši vir: ${label(top[0][0])}`:'Viri in točnost';
- $('srcp').textContent=top.length?`Napoved je povprečje do petih najtočnejših virov. Manjša napaka pomeni večjo težo, stalna napaka vira pa se odšteje. Temperaturo zadnjih 30 dni preverjam v Cerkljah ob Krki, Krapini in Rogaški Slatini, DHMZ samo v Krapini, ARSO samo v Cerkljah ob Krki. ${rr.length?`Za dež je najtočnejši ${label(rr[0][0])}.`:'Za oceno dežja še ni dovolj dni.'} Trenutno odgovarja ${live.length} od ${ALL.length} virov.`:d.src=='saved'?'Preverjanje virov deluje v objavljeni različici.':n?`Zbranih je ${n} od ${NEED} primerjav z meritvami v Cerkljah ob Krki. Do takrat velja samodejna kombinacija. Trenutno odgovarja ${live.length} od ${ALL.length} virov.`:`Trenutno odgovarja ${live.length} od ${ALL.length} virov. Za preverjanje točnosti še ni meritev. Zbirajo se v objavljeni različici, prva ocena bo po približno treh dneh.`;
+ $('srcp').textContent=top.length?`Napoved je povprečje do petih najtočnejših virov. Manjša napaka pomeni večjo težo, stalna napaka vira pa se odšteje. Temperaturo zadnjih 30 dni preverjam v Cerkljah ob Krki, Krapini in Rogaški Slatini, DHMZ samo v Krapini, ARSO samo v Cerkljah ob Krki. ${rr.length?`Za dež je najtočnejši ${label(rr[0][0])}.`:'Za oceno dežja še ni dovolj dni.'} Trenutno odgovarja ${live.length} od ${ALL.length} virov.`:d.src=='saved'?'Preverjanje virov deluje v objavljeni različici.':n?`Zbranih je ${n} od ${NEED} primerjav z meritvami v Cerkljah ob Krki. Do takrat velja samodejna kombinacija. Trenutno odgovarja ${live.length} od ${ALL.length} virov.`:`Trenutno odgovarja ${live.length} od ${ALL.length} virov. ${d.hist24?'Meritve se že zbirajo, primerjav z napovedmi pa še ni dovolj.':'Meritve za preverjanje točnosti trenutno niso dosegljive.'} Prva ocena bo po približno treh dneh zbiranja.`;
  $('srcs').innerHTML=top.length?top.map(q=>{const w=1/Math.max(.2,q[1].e)**2/sum*100;return`<li><div><b>${label(q[0])}</b><span>${num(w)} %</span></div><div class="track"><i style="left:0;width:${w}%"></i></div><small class="note">Povprečna napaka ${num(q[1].e,1)} °C, ${q[1].n} primerjav${Math.abs(q[1].b)>=.3?`, običajno ${num(Math.abs(q[1].b),1)}° ${q[1].b>0?'pretopel':'prehladen'}`:''}</small></li>`}).join(''):live.map(k=>`<li><b>${label(k)}</b></li>`).join('');
  {const li=[...$('srcs').children],was=$('srcs').dataset.all;if(li.length>7&&!was){li.slice(5).forEach(e=>e.hidden=true);const b=document.createElement('button');b.type='button';b.id='srcall';b.style.cssText='background:var(--ink);color:var(--bg);justify-self:start';b.textContent=`Pokaži vseh ${li.length} virov`;b.onclick=()=>{$('srcs').dataset.all='1';li.forEach(e=>e.hidden=false);b.remove()};$('srcs').append(b)}}
  $('srcl').innerHTML=top.length?[['Danes in jutri',1],['3. in 4. dan',3],['Od 5. dne',5]].map(q=>`<div><dt>${q[0]}</dt><dd>${rank(d,q[1])[0]?label(rank(d,q[1])[0][0]):'Še ni ocene'}</dd></div>`).join(''):'';
- $('srcm').textContent=d.hist24?`Cerklje ob Krki v zadnjih 24 urah: od ${num(d.hist24[0])} do ${num(d.hist24[1])} °C (${d.hist24[2]} meritev).`:''};
+ $('srcm').textContent=d.hist24?.[2]>=6?`Cerklje ob Krki v zadnjih 24 urah: od ${num(d.hist24[0])} do ${num(d.hist24[1])} °C (${d.hist24[2]} meritev).`:''};
 const draw=(d,note)=>{
  const n=d.now,today=local().slice(0,10);
  $('sky').className=(n.day?'':'night ')+(['sun','part'].includes(n.k)?'':'gray');
- $('temp').textContent=deg(n.t);$('cond').textContent=n.txt;drawToday(d,d.days.filter(x=>x[0]>=today));
- $('extra').textContent=n.feel==null?(d.src=='arso'?`Napoved ARSO za Brežice ob ${hm((n.at||d.at).slice(11))}`:'Stanje '+stamp(d.at)):`Občutek ${deg(n.feel)}`;
- $('status').textContent=note||(d.src=='arso'?`Open-Meteo ni dosegljiv. Prikazana je napoved ARSO za Brežice, ${stamp(d.at)}`:`Osveženo ${stamp(d.at)}`);
+ const ms=(d.src=='arso'||d.kept)&&d.meas?.at&&age(d.meas.at)<=2&&!isNaN(d.meas.t)?d.meas:null;$('temp').textContent=deg(ms?+ms.t:n.t);$('cond').textContent=n.txt;drawToday(d,d.days.filter(x=>x[0]>=today));
+ $('extra').textContent=ms?`Izmerjeno ob ${hm(ms.at.slice(11))}, ${ms.where.replace('Letališče ','')}`:n.feel==null?(d.src=='arso'?`Napoved ARSO za Brežice ob ${hm((n.at||d.at).slice(11))}`:'Stanje '+stamp(d.at)):`Občutek ${deg(n.feel)}`;
+ $('status').textContent=note||(d.kept?`Open-Meteo trenutno ni dosegljiv. Prikazana je napoved za Kapele, shranjena ${stamp(d.at)}`:d.src=='arso'?`Open-Meteo ni dosegljiv. Prikazana je napoved ARSO za Brežice, ${stamp(d.at)}`:`Osveženo ${stamp(d.at)}`);
  const hrs=d.src=='saved'?d.hours.filter(h=>h[0]>=local().slice(0,13)):d.hours;
  $('hourly').hidden=!hrs.length;$('hoursh').textContent=d.src=='om'?'Naslednjih 24 ur':'Po urah, ARSO za Brežice';
  if(hrs.length)drawHours(d,hrs);
  // naslednji dve uri
- const m=d.soon&&d.src=='om'?d.soon.filter(q=>q[0]>=d.at.slice(0,13)+':'+String(Math.floor(+d.at.slice(14,16)/15)*15).padStart(2,'0')).slice(0,8):[];
+ const m=d.soon&&d.src=='om'?d.soon.filter(q=>q[0]>=local().slice(0,13)+':'+String(Math.floor(+local().slice(14,16)/15)*15).padStart(2,'0')).slice(0,8):[];
  $('soon').hidden=m.length<4;
  if(m.length>=4){const wet=m.map(q=>q[1]>=.1),f=wet.indexOf(true),e=wet.indexOf(false),mx=Math.max(1,...m.map(q=>q[1]));
   $('soonh').textContent=f<0?'Naslednji dve uri bo suho':f>0?`Padavine se začnejo okoli ${hm(m[f][0].slice(11))}`:e<0?'Padavine bodo trajale vsaj dve uri':`Padavine ponehajo okoli ${hm(m[e][0].slice(11))}`;
@@ -287,7 +287,8 @@ const draw=(d,note)=>{
  for(const x of (d.raw||ds).filter(x=>x[0]>=today).slice(0,3)){const nm=dayName(x[0]);if(x[5]>=60)own.push(`${nm}: sunki do ${num(x[5])} km/h`);if(x[6]=='storm')own.push(`${nm}: nevihte`);if(x[6]=='snow')own.push(`${nm}: sneg`);if(x[4]>=30)own.push(`${nm}: ${num(x[4])} mm padavin`)}
  const link='<a href="https://meteo.arso.gov.si/met/sl/warning/">Preverite uradna opozorila ARSO</a>.';
  const fresh=w&&Date.now()-w.got<108e5,act=w?w.list.filter(q=>Date.parse(q.to)>Date.now()):[];
- $('alerts').innerHTML=(act.length?`<ul>${act.map(q=>`<li class="l${q.level}"><b>${esc(q.event)}</b>${stamp(loc(new Date(q.from)))} do ${stamp(loc(new Date(q.to)))}${q.desc?'<br>'+esc(q.desc):''}</li>`).join('')}</ul>`:fresh?'<p><b>ARSO za jugovzhodno Slovenijo trenutno nima opozoril.</b></p>':'')
+ const calm=fresh&&!act.length&&!own.length;$('alertbox').classList.toggle('calm',calm);
+ $('alerts').innerHTML=calm?`<p>Brez opozoril ARSO, prebrano ob ${hm(loc(new Date(w.got)).slice(11))}</p>`:(act.length?`<ul>${act.map(q=>`<li class="l${q.level}"><b>${esc(q.event)}</b>${stamp(loc(new Date(q.from)))} do ${stamp(loc(new Date(q.to)))}${q.desc?'<br>'+esc(q.desc):''}</li>`).join('')}</ul>`:fresh?'<p><b>ARSO za jugovzhodno Slovenijo trenutno nima opozoril.</b></p>':'')
  +(fresh?`<p class="note">Prebrano ${stamp(loc(new Date(w.got)))}.</p>`:`<p>${w?'Prebrana opozorila niso več sveža.':'Uradnih opozoril tu ni mogoče prebrati.'} ${link}</p>`)
  +(own.length?`<p>Iz napovedi, ni uradno opozorilo: ${own.join(', ')}.</p>`:'')};
 // viri
@@ -349,18 +350,23 @@ const warn=async()=>{const[x,t]=await Promise.all([get('arso/opozorila.xml','tex
  if(!tag(doc,'alert').length||isNaN(Date.parse(t.trim())))throw Error('xml');
  const list=[...tag(doc,'info')].filter(i=>one(i,'language')=='sl').map(i=>{const p=[...tag(i,'parameter')].find(p=>one(p,'valueName')=='awareness_level');return{level:Math.min(4,parseInt(p&&one(p,'value'))||1),event:one(i,'event'),from:one(i,'onset'),to:one(i,'expires'),desc:one(i,'description')}}).filter(q=>q.level>1).sort((a,b)=>b.level-a.level||a.from.localeCompare(b.from));
  return{got:Date.parse(t.trim()),list}};
-const meas=async()=>{const doc=new DOMParser().parseFromString(await get('arso/meritve.html','text'),'text/html'),rows=[...doc.querySelectorAll('tr')],by=n=>rows.find(r=>r.cells[0]?.textContent.trim()==n&&r.cells[2]?.textContent.trim()),r=by('Letališče Cerklje ob Krki')||by('Krško'),when=r.closest('table').rows[0].cells[0].textContent.match(/(\d+\.\d+)\.\d{4}\s+(\d+:\d+)/);
- return{where:r.cells[0].textContent.trim(),t:r.cells[2].textContent.trim(),h:r.cells[3].textContent.trim(),when:when[1].replace('.','. ')+'. ob '+when[2].replace(':','.')}};
+const meas=async()=>{const doc=new DOMParser().parseFromString(await get('arso/meritve.html','text'),'text/html'),rows=[...doc.querySelectorAll('tr')],by=n=>rows.find(r=>r.cells[0]?.textContent.trim()==n&&r.cells[2]?.textContent.trim()),r=by('Letališče Cerklje ob Krki')||by('Krško'),when=r.closest('table').rows[0].cells[0].textContent.match(/(\d+)\.(\d+)\.(\d{4})\s+(\d+):(\d+)/).map((q,i)=>i?q.padStart(2,'0'):q);
+ return{where:r.cells[0].textContent.trim(),t:r.cells[2].textContent.trim(),h:r.cells[3].textContent.trim(),at:`${when[3]}-${when[2]}-${when[1]}T${when[4]}:${when[5]}`,when:`${+when[1]}. ${+when[2]}. ob ${+when[4]}.${when[5]}`}};
+// Ob izpadu Open-Meteo velja zadnja napoved za Kapele, če ni starejša od šestih ur
+const age=t=>(Date.parse(local()+'Z')-Date.parse(t+'Z'))/36e5;
+const keepable=()=>{if(data.src!='om'||!(age(data.at)<=6))return null;const hours=data.hours.filter(h=>h[0]>=local().slice(0,13));return hours.length>=12?{...data,hours}:null};
 let data=SAVED,last=0,busy=false;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.at>SAVED.at&&s.days)data=s}catch{}
 const load=async()=>{if(busy)return;busy=true;last=Date.now();$('refresh').disabled=true;$('status').textContent='Nalagam sprotne podatke …';
  const[a,b,c0,g,r,w,m,e,z,dh]=(await Promise.allSettled([main(),soon(),models(),garden(),arso(),warn(),meas(),ensemble(),history().then(async q=>({q,s:await verify(q)})),dhmz()])).map(x=>x.status=='fulfilled'?x.value:null);
  const base=a||r?.view,c=c0||dh?{...c0,...(dh&&{dhmz:dh})}:null;
- if(base){let delta=null;try{if(a&&z)delta=await nowcast(z)}catch{}
-  const end=base.days[base.days.length-1][0],h24=z&&[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).map(q=>q[1]);
-  const last=p=>{const q=z&&[...z.q[p]].sort((a,b)=>a[0]<b[0]?1:-1)[0];return q&&Date.now()-Date.parse(q[0]+'Z')<108e5?q:null};
-  const near=z?{cerklje:[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).sort((a,b)=>a[0]<b[0]?-1:1),rest:[['Krapina','krapina'],['Rogaška Slatina','rogaska']].map(q=>[q[0],last(q[1])]).filter(q=>q[1]).map(q=>[q[0],...q[1]])}:null;
+  const newest=p=>{const q=z&&[...z.q[p]].sort((a,b)=>a[0]<b[0]?1:-1)[0];return q&&Date.now()-Date.parse(q[0]+'Z')<108e5?q:null};
+  const near=z?{cerklje:[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).sort((a,b)=>a[0]<b[0]?-1:1),rest:[['Krapina','krapina'],['Rogaška Slatina','rogaska']].map(q=>[q[0],newest(q[1])]).filter(q=>q[1]).map(q=>[q[0],...q[1]])}:null;
   const state=[['Open-Meteo, osnovna napoved',a],['Open-Meteo, padavine na 15 minut',b],[`Open-Meteo, modeli (${Object.keys(c0||{}).length} od ${Object.keys(NAMES).length})`,c0],['NOAA GEFS, 17. do 20. dan',e],['ARSO, napoved',r],['ARSO, opozorila',w],['ARSO, meritve',m],['DHMZ, napoved',dh],['Ocena točnosti',z]].map(q=>[q[0],!!q[1]]);
+ const keep=a?null:keepable();
+ if(keep){const h=keep.hours[0];data={...keep,kept:true,delta:null,now:{t:h[1],k:h[2],txt:TXT[h[2]],day:h[5],hum:h[7],wind:h[8],feel:h[9]},arso:r?.map||keep.arso,warn:w||keep.warn,meas:m,near,state};draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
+ else if(base){let delta=null;try{if(a&&z)delta=await nowcast(z)}catch{}
+  const end=base.days[base.days.length-1][0],h24=z&&[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).map(q=>q[1]);
   data=choose({near,state,...base,days:base.days.filter(x=>x[1]!=null&&x[2]!=null).concat((e||[]).filter(x=>x[0]>end)).slice(0,20),score:z?.s.temp||null,rain:z?.s.rain||null,delta,hist24:h24?.length?[Math.min(...h24),Math.max(...h24),h24.length]:null,arsoHours:r?.view.hours,soon:b,models:c,garden:g,arso:r?.map||null,warn:w||data.warn,meas:m});draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
  else draw(data,`Sprotni podatki tu niso dosegljivi. Prikazana je napoved, shranjena ${stamp(data.at)}`);
  $('rimg').src='https://meteo.arso.gov.si/uploads/probase/www/observ/radar/si0-rm-anim.gif?t='+Math.floor(Date.now()/3e5);

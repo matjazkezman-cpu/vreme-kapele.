@@ -36,16 +36,18 @@ jobs:
           for f in opozorila.xml cas.txt meritve.html dhmz.json; do
             curl -fsSL --retry 2 --max-time 30 -o "_site/arso/$f" "${STRAN%/}/arso/$f?t=$(date +%s)" || rm -f "_site/arso/$f"
           done
+          # Viri se berejo hkrati; tisti, ki molci, ne sme zadrzati osvezitve.
           B=https://meteo.arso.gov.si/uploads/probase/www
-          if curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -o nova.xml "$B/warning/text/sl/warning_SLOVENIA_SOUTH-EAST_latest_CAP.xml"; then
-            mv nova.xml _site/arso/opozorila.xml
-            date -u +%Y-%m-%dT%H:%M:%SZ > _site/arso/cas.txt
-          fi
-          curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -o nove.html "$B/observ/surface/text/sl/observationAms_si_latest.html" && mv nove.html _site/arso/meritve.html || true
-          curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -o krsko.json "https://vreme.arso.gov.si/api/1.0/location/?location=Kr%C5%A1ko&format=json" || true
-          curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 90 -o dhmz.xml "https://meteo.hr/7d_graf_i_simboli.xml" || true
-          curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -o dhmz_meritve.xml "https://vrijeme.hr/hrvatska_n.xml" || true
-          curl -fsS --retry 3 --retry-all-errors --connect-timeout 10 --max-time 30 -o dhmz_oborina.xml "https://vrijeme.hr/oborina.xml" || true
+          beri() { curl -fsS --retry 2 --retry-all-errors --retry-delay 1 --connect-timeout 8 --max-time "$1" -o "$2" "$3" || { rm -f "$2"; echo "::warning::Ni odgovora: $3"; }; }
+          beri 15 nova.xml "$B/warning/text/sl/warning_SLOVENIA_SOUTH-EAST_latest_CAP.xml" &
+          beri 15 nove.html "$B/observ/surface/text/sl/observationAms_si_latest.html" &
+          beri 15 krsko.json "https://vreme.arso.gov.si/api/1.0/location/?location=Kr%C5%A1ko&format=json" &
+          beri 40 dhmz.xml "https://meteo.hr/7d_graf_i_simboli.xml" &
+          beri 15 dhmz_meritve.xml "https://vrijeme.hr/hrvatska_n.xml" &
+          beri 15 dhmz_oborina.xml "https://vrijeme.hr/oborina.xml" &
+          wait
+          if [ -s nova.xml ]; then mv nova.xml _site/arso/opozorila.xml; date -u +%Y-%m-%dT%H:%M:%SZ > _site/arso/cas.txt; fi
+          if [ -s nove.html ]; then mv nove.html _site/arso/meritve.html; fi
           python3 zbiranje.py
       - uses: actions/upload-pages-artifact@v3
         with:
