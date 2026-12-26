@@ -3,7 +3,7 @@ on:
   push:
   workflow_dispatch:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "4,24,44 * * * *"
 permissions:
   contents: read
   pages: write
@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p _site/arso staro
           # Dosedanje meritve so na objavljeni strani. Ob napaki se raje ustavi, kot da bi jih izgubil.
-          for f in zgodovina.csv napovedi.csv; do
+          for f in zgodovina.csv napovedi.csv padavine.csv; do
             K=$(curl -sSL --retry 3 --max-time 60 -o "staro/$f" -w '%{http_code}' "${STRAN%/}/arso/$f?t=$(date +%s)" || true)
             if [ "$K" = 404 ]; then rm -f "staro/$f"; elif [ "$K" != 200 ]; then echo "::error::Zgodovina ni dosegljiva ($K)"; exit 1; fi
           done
@@ -40,6 +40,7 @@ jobs:
           curl -fsS --retry 3 --max-time 60 -o krsko.json "https://vreme.arso.gov.si/api/1.0/location/?location=Kr%C5%A1ko&format=json" || true
           curl -fsS --retry 3 --max-time 90 -o dhmz.xml "https://meteo.hr/7d_graf_i_simboli.xml" || true
           curl -fsS --retry 3 --max-time 60 -o dhmz_meritve.xml "https://vrijeme.hr/hrvatska_n.xml" || true
+          curl -fsS --retry 3 --max-time 60 -o dhmz_oborina.xml "https://vrijeme.hr/oborina.xml" || true
           python3 zbiranje.py
       - uses: actions/upload-pages-artifact@v3
         with:

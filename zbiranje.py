@@ -20,21 +20,32 @@ def write(name, head, rows):
     with open(OUT + name, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, lineterminator="\n"); w.writerow(head); w.writerows(rows)
 
-def krsko():
+def arso_postaje():
     t = open(OUT + "meritve.html", encoding="utf-8").read()
+    out = []
     for table in re.findall(r"<table.*?</table>", t, re.S | re.I):
         rows = [[html.unescape(re.sub(r"<[^>]+>", " ", c)).strip() for c in
                  re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S | re.I)]
                 for r in re.findall(r"<tr.*?</tr>", table, re.S | re.I)]
         for r in rows:
-            if r and r[0] == "Krško":
-                m = re.search(r"(\d+)\.(\d+)\.(\d{4})\s+(\d+):(\d+)\s*(CES?T)", " ".join(rows[0]))
-                d, mo, y, h, mi = map(int, m.groups()[:5])
-                t = D.datetime(y, mo, d, h, mi, tzinfo=D.timezone(D.timedelta(hours=2 if m[6] == "CEST" else 1)))
-                if mi:
-                    raise ValueError("ni polna ura")
-                return ["krsko", key(t), str(float(r[2]))]
-    raise ValueError("Krško ni v tabeli")
+            kod = {"Krško": "krsko", "Rogaška Slatina": "rogaska"}.get(r[0]) if r else None
+            if not kod or r[2] == "":
+                continue
+            m = re.search(r"(\d+)\.(\d+)\.(\d{4})\s+(\d+):(\d+)\s*(CES?T)", " ".join(rows[0]))
+            d, mo, y, h, mi = map(int, m.groups()[:5])
+            cas = D.datetime(y, mo, d, h, mi, tzinfo=D.timezone(D.timedelta(hours=2 if m[6] == "CEST" else 1)))
+            if 10 < mi < 50:      # samo meritve ob polni uri, na 10 minut natančno
+                continue
+            out.append([kod, key((cas + D.timedelta(minutes=30)).replace(minute=0)), str(float(r[2]))])
+    return out
+
+def dez():
+    x = X.parse("dhmz_oborina.xml").getroot()
+    d = D.datetime.strptime(x.findtext(".//datum").strip().rstrip("."), "%d.%m.%Y").replace(hour=6, tzinfo=UTC)
+    for g in x.iter("grad"):
+        if g.findtext("ime").strip() == "Krapina":
+            return [key(d), str(float(g.findtext("kolicina")))]
+    raise ValueError("Krapine ni v podatkih")
 
 def krapina():
     x = X.parse("dhmz_meritve.xml").getroot()
@@ -59,10 +70,17 @@ def poskusi(kaj, fn):
 
 H1, H2 = ["postaja", "cas_utc", "temperatura"], ["vir", "dni_vnaprej", "cas_utc", "temperatura"]
 hist = {(r[0], r[1]): r for r in read("zgodovina.csv", H1) if r[1] >= old}
-for r in (poskusi("Meritev Krško", krsko), poskusi("Meritev Krapina", krapina)):
+for r in (poskusi("Meritve ARSO", arso_postaje) or []) + [poskusi("Meritev Krapina", krapina)]:
     if r:
         hist[r[0], r[1]] = r
 write("zgodovina.csv", H1, [hist[k] for k in sorted(hist)])
+
+H3 = ["cas_utc", "mm_24h"]
+mokro = {r[0]: r for r in read("padavine.csv", H3) if r[0] >= old}
+r = poskusi("Dež Krapina", dez)
+if r:
+    mokro[r[0]] = r
+write("padavine.csv", H3, [mokro[k] for k in sorted(mokro)])
 
 fc = {tuple(r[:3]): r for r in read("napovedi.csv", H2) if r[2] >= old}
 def dodaj(vir, t, v):
