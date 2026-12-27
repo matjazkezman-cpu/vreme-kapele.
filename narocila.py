@@ -294,7 +294,7 @@ def main():
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0; V = 5
+    zdaj = now().isoformat(); n = 0; V = 6
     for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])):
         if q["faza"] != "razpis" or q["rok"] <= zdaj or not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")

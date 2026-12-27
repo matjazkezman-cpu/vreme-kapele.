@@ -135,7 +135,7 @@ def postavke(vrste):
 
 def vrsta(t, poglavje=""):
     """avto, drsna, pozarna, industrijska, navadna ali None, če postavka niso vrata."""
-    c = cisto(t); c = c[-350:] if re.search(r"^.{0,40}opomba", c) and len(c) > 500 else c; m = re.search(VR, c)      # uvodna opomba poglavja našteva vse vrste vrat
+    c = cisto(t); c = re.sub(r"opomba:?[^.]{0,200}\.", " ", c); m = re.search(VR, c)      # opomba poglavja ni del postavke
     if not m and not re.search(r"avtomatsk\w* drsn\w*", c): return None
     if PROC.search(c) or DRUGO.search(c[:m.start() + 60 if m else 200]): return None
     p = NISO.sub(" ", c); r = RES.search(c)
