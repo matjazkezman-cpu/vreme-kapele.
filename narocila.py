@@ -147,17 +147,37 @@ def zapis(j, C):
     return q
 
 # ---------- Popisi del ----------
+def prejsnje(i, n=8):
+    """Objave istega postopka od te nazaj (popravki, razpis). None pomeni, da portal ni odgovoril."""
+    for _ in range(n):
+        j = obrazec(i)
+        if j is None: yield None; return
+        if not isinstance(j, dict): return
+        yield j; i = j.get("idObrazecPrej") or j.get("idObrazecPrejPopravek")
+        if not i: return
+
 def najdi_dok(q):
     """Objava o oddaji nima dokumentacije: po verigi prejšnjih objav pride do razpisa. Vrne True, ko je iskanje končano."""
-    i = q["id"]
-    for _ in range(7):
-        j = obrazec(i)
+    pot = []
+    for j in prejsnje(q["id"]):
         if j is None: return False
-        if not isinstance(j, dict): break
-        if j.get("razpisnaDokumentacijaURL"): q["dok"] = j["razpisnaDokumentacijaURL"]; q["razpisId"] = j["id"]; break
-        i = j.get("idObrazecPrej")
-        if not i: break
+        pot.append(f'{j["id"]} {j.get("sifObrazecKoda")}')
+        if j.get("razpisnaDokumentacijaURL"): q["dok"] = j["razpisnaDokumentacijaURL"]; q["razpisId"] = j["id"]; return True
+    print("    veriga:", pot, flush=True)
     return True
+
+def preglej_vse(q):
+    """Zadnja objava ima pogosto le popravljene datoteke: če v njih ni popisa, pregleda še dokumentacijo prejšnjih objav."""
+    p = preglej(q); q.pop("dokPopis", None)
+    if p.get("vrstic", 0) >= 10 or not isinstance(q["id"], int): return p
+    vid = {q["dok"]}
+    for j in prejsnje(q.get("razpisId") or q["id"]):
+        d = (j or {}).get("razpisnaDokumentacijaURL")
+        if not d or d in vid: continue
+        vid.add(d); r = preglej({**q, "dok": d}); print("    prejšnja objava:", j["id"], r["stanje"], r.get("vrstic"), flush=True)
+        if r.get("vrstic", 0) >= 10: q["dokPopis"] = d; return {**r, "neprebrane": list(dict.fromkeys(r["neprebrane"] + p.get("neprebrane", [])))[:12]}
+        if p["stanje"] in ("zunaj", "napaka") or (r["stanje"] in ("najdeno", "drsna") and p["stanje"] not in ("najdeno", "drsna")): p = r
+    return p
 
 def preglej(q):
     """Poišče avtomatska vrata v razpisni dokumentaciji, če je ta na portalu javnih naročil."""
@@ -307,25 +327,25 @@ def main():
     for (k, f), q in list(po.items()):
         if f != "oddano": continue
         r = po.get((k, "razpis"), {})
-        if "popis" not in q and r.get("popis"): q["popis"], q["dok"] = r["popis"], r["dok"]
+        if "popis" not in q and r.get("popis"): q["popis"], q["dok"] = r["popis"], r["dok"]; q.update({k: r[k] for k in ("dokPopis",) if k in r})
         if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna"): del po[(k, f)]
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0; V = 6
+    zdaj = now().isoformat(); n = 0; V = 7
     odprt = lambda q: q["faza"] == "razpis" and q["rok"] > zdaj; kon = 0
     vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: q["objava"], reverse=True) if not odprt(q) and q["faza"] != "napoved" and isinstance(q["id"], int)]
     for q in vrsta_:
         if not odprt(q):               # končana naročila: najnovejša najprej, največ 45 na branje
             if q.get("popis", {}).get("v") == V and not q["popis"].get("znova") and q["popis"]["stanje"] != "napaka": continue
             if kon >= 45 or time.time() - t0 > CAS + 1500 or st.get("stop"): continue
-            if not q["dok"] and not q.get("iskano"):
-                kon += 1; q["iskano"] = int(najdi_dok(q))
+            if not q["dok"] and q.get("iskano") != 2:
+                kon += 1; q["iskano"] = 2 * najdi_dok(q)
                 if not q["dok"]: print("Popis", q["jn"], q["naslov"][:50], "| dokumentacije ni v prejšnjih objavah", flush=True)
         if not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
         if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
-            n += 1; p = {**preglej(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
+            n += 1; p = {**preglej_vse(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
             print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), p.get("popisi"), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
             for z in p.get("postavke", [])[:45]: print("      ", z["v"], z["s"], z["k"], z["e"], "|", z["t"][:130], flush=True)
     ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and odprt(q)]

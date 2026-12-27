@@ -36,7 +36,15 @@ def tabele(ime, b):
             yield from tabele("a.xlsx", open(m + "/a.xlsx", "rb").read())
     else:
         import openpyxl
-        w = openpyxl.load_workbook(io.BytesIO(b), read_only=True, data_only=True)
+        try: w = openpyxl.load_workbook(io.BytesIO(b), read_only=True, data_only=True)
+        except ValueError:                            # okvarjena imena območij: popis je berljiv brez njih
+            o = io.BytesIO(); a = zipfile.ZipFile(io.BytesIO(b))
+            with zipfile.ZipFile(o, "w") as z:
+                for i in a.infolist():
+                    x = a.read(i)
+                    if i.filename == "xl/workbook.xml": x = re.sub(rb"<definedNames>.*?</definedNames>", b"", x, flags=re.S)
+                    z.writestr(i.filename, x)
+            w = openpyxl.load_workbook(o, read_only=True, data_only=True)
         for s in w.worksheets:
             if not hasattr(s, "iter_rows"): continue
             s.reset_dimensions()                      # nekateri popisi imajo napačno zapisano velikost lista
@@ -196,7 +204,7 @@ def preberi(ime, b, cas=300):
                     if re.search(r"projekt\w*|popis\w*|dokumentacij\w*|prenes|dostopn", c) or "://" in v and len(v) < 200:
                         for u in re.findall(r"https?://[^\s<>\"')\]]+", v):
                             u = u.rstrip(".,;")
-                            if not re.search(r"enarocanje\.si|ejn\.gov|gov\.si|dkom\.si|uradni-list|pisrs|eur-lex|europa\.eu|ajpes|w3\.org|openxml|microsoft|sicas|halcom|nlb|postarca|si-trust|acord|portalerevizija|fidic|eponudbe|jazmp|evropskasredstva|kpk-rs|racunsko|google|youtube|facebook", u): pov.setdefault(u[:300], 1)
+                            if re.match(r"https?://[\w.\-]+\.[a-z]{2,}(?:[/:?]|$)", u) and not re.search(r"[\-–]$|freepik|ccadb|s-procurement|enarocanje\.si|ejn\.gov|gov\.si|dkom\.si|uradni-list|pisrs|eur-lex|europa\.eu|ajpes|w3\.org|openxml|microsoft|sicas|halcom|nlb|postarca|si-trust|acord|portalerevizija|fidic|eponudbe|jazmp|evropskasredstva|kpk-rs|racunsko|google|youtube|facebook", u): pov.setdefault(u[:300], 1)
         except Exception as e:
             R["neprebrane"].append(kratko(f)); print("   ", kratko(f), type(e).__name__, str(e)[:70])
     red = ("avto", "drsna", "industrijska", "pozarna", "navadna"); P.sort(key=lambda p: red.index(p["v"]))
