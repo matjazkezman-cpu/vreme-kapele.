@@ -143,10 +143,22 @@ def zapis(j, C):
     elif q["rok"]: q["faza"] = "razpis"
     elif re.match(r"ODL|POG|DOD", k) or j.get("obrazecSprememba"): return None
     else: q["faza"] = "napoved"
-    if not q["stopnja"] and q["faza"] != "razpis": return None
+    if not q["stopnja"] and q["faza"] == "napoved": return None
     return q
 
 # ---------- Popisi del ----------
+def najdi_dok(q):
+    """Objava o oddaji nima dokumentacije: po verigi prejšnjih objav pride do razpisa. Vrne True, ko je iskanje končano."""
+    i = q["id"]
+    for _ in range(7):
+        j = obrazec(i)
+        if j is None: return False
+        if not isinstance(j, dict): break
+        if j.get("razpisnaDokumentacijaURL"): q["dok"] = j["razpisnaDokumentacijaURL"]; q["razpisId"] = j["id"]; break
+        i = j.get("idObrazecPrej")
+        if not i: break
+    return True
+
 def preglej(q):
     """Poišče avtomatska vrata v razpisni dokumentaciji, če je ta na portalu javnih naročil."""
     if not q["dok"].startswith(API + "datoteka/get"): return {"stanje": "zunaj"}
@@ -291,18 +303,32 @@ def main():
         k = (q["jn"] if q["jn"].startswith("JN") else q["id"], q["faza"]); s = po.get(k)
         if s and "popis" in s and s["dok"] == q["dok"]: q.setdefault("popis", {**s["popis"], "znova": 1})      # popravek razpisa ima lahko nov popis
         po[k] = q
+    # oddaja prevzame popis svojega razpisa; druge gradnje ostanejo le, če so v popisu najdena vrata
+    for (k, f), q in list(po.items()):
+        if f != "oddano": continue
+        r = po.get((k, "razpis"), {})
+        if "popis" not in q and r.get("popis"): q["popis"], q["dok"] = r["popis"], r["dok"]
+        if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna"): del po[(k, f)]
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
     zdaj = now().isoformat(); n = 0; V = 6
-    for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])):
-        if q["faza"] != "razpis" or q["rok"] <= zdaj or not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
+    odprt = lambda q: q["faza"] == "razpis" and q["rok"] > zdaj; kon = 0
+    vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: q["objava"], reverse=True) if not odprt(q) and q["faza"] != "napoved" and isinstance(q["id"], int)]
+    for q in vrsta_:
+        if not odprt(q):               # končana naročila: najnovejša najprej, največ 45 na branje
+            if q.get("popis", {}).get("v") == V and not q["popis"].get("znova") and q["popis"]["stanje"] != "napaka": continue
+            if kon >= 45 or time.time() - t0 > CAS + 1500 or st.get("stop"): continue
+            if not q["dok"] and not q.get("iskano"):
+                kon += 1; q["iskano"] = int(najdi_dok(q))
+                if not q["dok"]: print("Popis", q["jn"], q["naslov"][:50], "| dokumentacije ni v prejšnjih objavah", flush=True)
+        if not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
         if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
             n += 1; p = {**preglej(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
             print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), p.get("popisi"), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
             for z in p.get("postavke", [])[:45]: print("      ", z["v"], z["s"], z["k"], z["e"], "|", z["t"][:130], flush=True)
-    ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and q["rok"] > zdaj]
+    ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and odprt(q)]
     L = [q for q in L if q["stopnja"] or q.get("popis", {}).get("stanje") in ("najdeno", "drsna")]
     L.sort(key=lambda q: q["objava"], reverse=True)
     pisi("podatki.json", {"cas": P.get("cas") if samo else int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
