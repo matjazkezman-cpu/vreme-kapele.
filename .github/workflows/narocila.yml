@@ -1,0 +1,34 @@
+name: Naročila
+on:
+  workflow_dispatch:
+  push:
+    paths: [narocila.py, .github/workflows/narocila.yml]
+  schedule:
+    - cron: "17 4,13 * * *"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: narocila
+  cancel-in-progress: false
+jobs:
+  branje:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Branje portala javnih naročil
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/narocila
+          # Nadaljuje tam, kjer je končalo zadnje uspešno branje. Če ga ni mogoče prenesti, se ustavi, da ne izgubi zbranega.
+          I=$(gh run list -R "$GITHUB_REPOSITORY" -w narocila.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D _site/narocila; fi
+          python3 narocila.py --zdaj
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narocila
+          path: _site/narocila/*.json
+          if-no-files-found: error
+          retention-days: 90

@@ -2,10 +2,14 @@ name: Vreme Kapele
 on:
   push:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Naročila"]
+    types: [completed]
   schedule:
     - cron: "4,24,44 * * * *"
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -24,6 +28,7 @@ jobs:
       - name: Prenos podatkov ARSO in DHMZ
         env:
           STRAN: ${{ steps.p.outputs.base_url }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p _site/arso staro
           # Dosedanje meritve so na objavljeni strani. Ob napaki se raje ustavi, kot da bi jih izgubil.
@@ -65,7 +70,9 @@ jobs:
           python3 zbiranje.py
           python3 jadran.py
           python3 nevihte.py
-          python3 narocila.py || echo '::warning::Naročil ni bilo mogoče osvežiti'
+          # Naročila bere ločeno opravilo narocila.yml; tu se objavi njegov zadnji uspešen rezultat.
+          I=$(gh run list -R "$GITHUB_REPOSITORY" -w narocila.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D prenos && cp prenos/*.json _site/narocila/ || echo '::warning::Naročila: ostane zadnja objavljena različica'; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -78,14 +78,19 @@ def odpri(u, cas=20, meja=8_000_000):
         b = r.read(meja + 1)
     if len(b) > meja: raise ValueError("prevelika datoteka")
     return b
-neznano = {}
+neznano, TEMPO, ZADNJA = {}, [1.0], [0.0]      # sekunde med zahtevami na portal; ob zavrnitvi upočasnimo
+def pocakaj():
+    d = ZADNJA[0] + TEMPO[0] - time.time()
+    if d > 0: time.sleep(d)
+    ZADNJA[0] = time.time()
 def obrazec(i, znova=1):
     """Objava, 'osnutek' (preverimo pozneje), 'ni' (ne obstaja) ali None ob napaki omrežja."""
     koda = 200
     try:
+        pocakaj()
         try: b = odpri(API + f"obrazec/objava/obrazecGet?id={i}"); st["ok"] += 1
         except urllib.error.HTTPError as e:
-            st["napak"] += 1; koda = e.code; b = e.read(100000)
+            st["napak"] += 1; koda = e.code; g = e.headers.get("retry-after") or ""; st["cakaj"] = min(300, int(g) + 1) if g.isdigit() else 60; b = e.read(100000)
         j = json.loads(b)
         if j.get("id"): return j
         s = " ".join(x.get("message") or "" for x in j.get("ruleViolations") or [])
@@ -94,8 +99,9 @@ def obrazec(i, znova=1):
         return "osnutek"
     except Exception as e:
         k = f"{koda} {type(e).__name__} {str(e)[:60]}"; neznano[k] = neznano.get(k, 0) + 1
-        if koda == 429: st["stop"] = 1
-        if znova and koda != 429: time.sleep(1.5); return obrazec(i, 0)
+        if koda == 429: st["zavrnitev"] = st.get("zavrnitev", 0) + 1; TEMPO[0] = min(6, TEMPO[0] * 1.5); time.sleep(st.get("cakaj", 60))
+        if st.get("zavrnitev", 0) >= 6: st["stop"] = 1; return None
+        if znova: time.sleep(1.5); return obrazec(i, 0)
         return None
 
 def sifrant():
@@ -166,7 +172,7 @@ def preglej(q):
         import base64
         i = urllib.parse.parse_qs(urllib.parse.urlparse(q["dok"]).query)["id"][0]
         ime = base64.urlsafe_b64decode(i + "=" * (-len(i) % 4)).decode("utf-8", "ignore").split(";", 1)[-1]
-        b = odpri(q["dok"], 60, 150_000_000)
+        pocakaj(); b = odpri(q["dok"], 60, 150_000_000)
     except Exception as e:
         return {"stanje": "napaka", "zakaj": str(e)[:80]}
     zad, n = [], 0; st["dok_konec"] = time.time() + 90
@@ -230,7 +236,7 @@ def pisi(ime, x):
     with open(OUT + ime, "w", encoding="utf-8") as f: json.dump(x, f, ensure_ascii=False, separators=(",", ":"))
 
 def main():
-    S = beri(OUT + "stanje.json", {}); prvic = not S.get("cas") or not S.get("do"); CAS, USPEHOV = (600, 8000) if prvic else (240, 4000); P = beri(OUT + "podatki.json", {"narocila": []})
+    S = beri(OUT + "stanje.json", {}); CAS, USPEHOV = 2400, 4000; P = beri(OUT + "podatki.json", {"narocila": []})
     if S.get("cas") and S.get("do") and time.time() - S["cas"] < URE * 3600 and "--zdaj" not in sys.argv:
         print("Naročila: naslednje branje še ni na vrsti"); return
     t0 = time.time(); C = sifrant(); st["ok"] += 1
@@ -244,7 +250,7 @@ def main():
             if q: N[str(i)] = q
         elif j == "ni": osn.pop(i, None)
     gre = lambda m=NAPAK: st["napak"] < m and st["ok"] < USPEHOV and time.time() - t0 < CAS and not st.get("stop")
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(1) as ex:
         def skupaj(ids):
             r = list(zip(ids, ex.map(obrazec, ids)))
             for i, j in r: obdelaj(i, j)
@@ -303,13 +309,13 @@ def main():
     # popisi del za odprte gradnje; bolj verjetne najprej
     zdaj = now().isoformat(); n = 0
     for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])):
-        if q["skupina"] == "gradnje" and q["faza"] == "razpis" and q["rok"] > zdaj and q.get("popis", {}).get("stanje") in (None, "napaka") and q.get("popis", {}).get("poskusov", 0) < 3 and n < 12 and time.time() - t0 < CAS + 240 and not st.get("stop"):
+        if q["skupina"] == "gradnje" and q["faza"] == "razpis" and q["rok"] > zdaj and q.get("popis", {}).get("stanje") in (None, "napaka") and q.get("popis", {}).get("poskusov", 0) < 3 and n < 60 and time.time() - t0 < CAS + 1200 and not st.get("stop"):
             n += 1; p = preglej(q); p["poskusov"] = q.get("popis", {}).get("poskusov", 0) + 1; q["popis"] = p
     L.sort(key=lambda q: q["objava"], reverse=True)
     pisi("podatki.json", {"cas": int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
     pisi("stanje.json", {**{k: v for k, v in S.items() if k in ("do", "konec")}, "cas": int(time.time()), "vrh": vrh, "dno": dno, "osnutki": osn, "preverjeno": prev})
     if neznano: print("::warning::Naročila, nepričakovani odgovori:", dict(sorted(neznano.items(), key=lambda q: -q[1])[:6]))
-    print(f"Naročila: prebranih {novih}, zahtev {st['ok']}, neuspešnih {st['napak']}, primernih {len(L)}, popisov {n}, vrh {vrh}, dno {dno}, do {S.get('do')}, {int(time.time() - t0)} s")
+    print(f"Naročila: prebranih {novih}, zahtev {st['ok']}, neuspešnih {st['napak']}, zavrnitev {st.get('zavrnitev', 0)}, primernih {len(L)}, popisov {n}, vrh {vrh}, dno {dno}, do {S.get('do')}, {int(time.time() - t0)} s")
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); main()
