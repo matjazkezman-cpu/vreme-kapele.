@@ -11,9 +11,9 @@ POGON = re.compile(r"elektromotorn\w*|avtomatsk\w* (?:odpir|pogon|drsn|krilna|dv
 DRSNA = re.compile(r"\bdrsn\w*" + B + VR + "|" + VR + B + r"drsn\w*")
 POZAR = re.compile(r"pozarn\w*|protipozarn\w*|\bei ?2? ?-?[36912]\d?0\b")
 INDU = re.compile(r"\b(?:dvizn|garazn|sekcijsk|industrijsk|hitrotekoc|rolo)\w*")
-NISO = re.compile(r"odklopnik|varovalk|zapiral|garniral|elektro ?omaric|razdeliln")          # avtomatika, ki ni pogon vrat
+NISO = re.compile(r"odklopnik|varovalk|zapir|garniral|elektro ?omaric|razdeliln")          # avtomatika, ki ni pogon vrat
 PROC = re.compile(r"^.{0,25}\b(?:demont|premont|prestav|priklop|odsran|ods?tranit|odstran|rusen|rusit|slikanj|plesk|oplesk|cisc|cistil|izrez|preboj|vzidav|zazid|pozid|obdelav\w* spalet|spalet|izravnav|zascit)")
-OB = re.compile(r"\b(?:stevil\w*|zasteklit\w*|oznak\w*|kontrol\w* pristop\w*|sistem\w*|za|v|ob|okoli|okrog|pri|nad|pod|med|skozi|do|od|iz|brez|na)(?: [\w,/\-]+){0,3} vrat(?:a|i|ih|om|ami|mi)?\b")      # vrata le kot kraj ali namen
+OB = re.compile(r"\b(?:stevil\w*|zasteklit\w*|oznak\w*|vodil\w*|kontrol\w* pristop\w*|sistem\w*|za|v|ob|okoli|okrog|pri|nad|pod|med|skozi|do|od|iz|brez|na)(?: [\w,/\-]+){0,3} vrat(?:a|i|ih|om|ami|mi)?\b")      # vrata le kot kraj ali namen
 DRUGO = re.compile(r"hladiln\w*|omar\w*|\bjask\w*|\bjaska|revizijsk\w*|dvigal\w*|\bkamin\w*|\bpec\w*\b|tus ?kabin\w*|pomivaln\w*|hidrant\w*|sten\w* kabin\w*|kabin\w* wc|sanitarn\w* (?:kabin|sten)\w*")
 ENOTA = re.compile(r"^(kos|kosov|kom|kpl|kompl|komplet|kompletov|par|set|m2|m²|m1|m3|m³|m|tm|kg|pavsal|pav|ur|ure|h|%|ocena)\.?$")
 KOSI = re.compile(r"^(?:ko|kp|set|par)")
@@ -207,7 +207,7 @@ def preberi(ime, b, cas=300):
                 for v in t.split("\n"):
                     v = re.sub(r"\s+", " ", v).strip(); c = cisto(v)
                     if len(v) > 8:
-                        m = RES.search(c); a = m and not NISO.search(m[0]) and not DRUGO.search(c); m = m if a else DRSNA.search(c)
+                        m = RES.search(c); a = m and not NISO.search(m[0]) and not DRUGO.search(c) and not re.search(r"onemogoc|ustaviti klimat", c); m = m if a else DRSNA.search(c)
                         if m and len(om) < 300: z = max(0, m.start() - 60); om.setdefault(("…" if z else "") + v[z:m.end() + 90].strip(), "avto" if a else "drsna")
                     if re.search(r"projekt\w*|popis\w*|dokumentacij\w*|prenes|dostopn", c) or "://" in v and len(v) < 200:
                         for u in re.findall(r"https?://[^\s<>\"')\]]+", v):
@@ -215,6 +215,7 @@ def preberi(ime, b, cas=300):
                             if re.match(r"https?://[\w.\-]+\.[a-z]{2,}(?:[/:?]|$)", u) and not re.search(r"[\-–]$|freepik|ccadb|s-procurement|enarocanje\.si|ejn\.gov|gov\.si|dkom\.si|uradni-list|pisrs|eur-lex|europa\.eu|ajpes|w3\.org|openxml|microsoft|sicas|halcom|nlb|postarca|si-trust|acord|portalerevizija|fidic|eponudbe|jazmp|evropskasredstva|kpk-rs|racunsko|google|youtube|facebook", u): pov.setdefault(u[:300], 1)
         except Exception as e:
             R["neprebrane"].append(kratko(f)); print("   ", kratko(f), type(e).__name__, str(e)[:70])
+    om = dict(sorted(om.items(), key=lambda q: -len(set(re.findall(r"drsn|kriln|record|geze|dorma|tormax|16005|senzor|radar|pogon|dobav|vhod", cisto(q[0]))))))      # najzgovornejše omembe najprej
     red = ("avto", "drsna", "industrijska", "pozarna", "navadna"); P.sort(key=lambda p: red.index(p["v"]))
     vs = {r: sum(p["k"] or 0 for p in P if p["v"] == r and KOSI.match(p["e"])) for r in red if any(p["v"] == r for p in P)}
     av, dr = [t for t, x in om.items() if x == "avto"], [t for t, x in om.items() if x == "drsna"]
