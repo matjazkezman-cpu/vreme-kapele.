@@ -12,7 +12,8 @@ DRSNA = re.compile(r"\bdrsn\w*" + B + VR + "|" + VR + B + r"drsn\w*")
 POZAR = re.compile(r"pozarn\w*|protipozarn\w*|\bei ?2? ?-?[36912]\d?0\b")
 INDU = re.compile(r"\b(?:dvizn|garazn|sekcijsk|industrijsk|hitrotekoc|rolo)\w*")
 NISO = re.compile(r"odklopnik|varovalk|zapiral|garniral|elektro ?omaric|razdeliln")          # avtomatika, ki ni pogon vrat
-PROC = re.compile(r"^.{0,25}\b(?:demont|odstran|rusen|rusit|slikanj|plesk|oplesk|cisc|cistil|izrez|preboj|vzidav|zazid|pozid|obdelav\w* spalet|spalet|izravnav|zascit)")
+PROC = re.compile(r"^.{0,25}\b(?:demont|premont|prestav|priklop|odsran|ods?tranit|odstran|rusen|rusit|slikanj|plesk|oplesk|cisc|cistil|izrez|preboj|vzidav|zazid|pozid|obdelav\w* spalet|spalet|izravnav|zascit)")
+OB = re.compile(r"\b(?:za|v|ob|okoli|okrog|pri|nad|pod|med|skozi|do|od|iz|brez|na)(?: [\w,/\-]+){0,3} vrat(?:a|i|ih|om|ami|mi)?\b")      # vrata le kot kraj ali namen
 DRUGO = re.compile(r"hladiln\w*|omar\w*|\bjask\w*|\bjaska|revizijsk\w*|dvigal\w*|\bkamin\w*|\bpec\w*\b|tus ?kabin\w*|pomivaln\w*|hidrant\w*|kabin\w* wc|sanitarn\w* (?:kabin|sten)\w*")
 ENOTA = re.compile(r"^(kos|kosov|kom|kpl|kompl|komplet|kompletov|par|set|m2|m²|m1|m3|m³|m|tm|kg|pavsal|pav|ur|ure|h|%|ocena)\.?$")
 KOSI = re.compile(r"^(?:ko|kp|set|par)")
@@ -56,9 +57,9 @@ def datoteke(ime, b, R, globina=0):
         L.sort(key=lambda q: (konc(q[0]) not in ("xlsx", "xls", "xlsm", "zip", "rar", "7z"), not re.search(r"popis|predracun|specifik", cisto(q[0])), q[1].file_size))
         for n, (f, i) in enumerate(L):
             if konc(f) not in KON: continue
-            if i.file_size > 80_000_000 or n > 250 or time.time() > R["konec"]: R["neprebrane"].append(kratko(f)); continue
+            if i.file_size > (500_000_000 if konc(f) in ("zip", "rar", "7z") else 80_000_000) or n > 250 or time.time() > R["konec"]: R["neprebrane"].append(kratko(f)); continue
             try: d = z.read(i)
-            except Exception: R["neprebrane"].append(kratko(f)); continue
+            except Exception as x: print("   ", kratko(f), type(x).__name__, str(x)[:70]); R["neprebrane"].append(kratko(f)); continue
             yield from datoteke(f, d, R, globina + 1)
     elif e in ("rar", "7z"):
         if not shutil.which("7z"): R["neprebrane"].append(kratko(ime)); return
@@ -139,12 +140,26 @@ def vrsta(t, poglavje=""):
     if PROC.search(c) or DRUGO.search(c[:m.start() + 60 if m else 200]): return None
     p = NISO.sub(" ", c); r = RES.search(c)
     if (r and not NISO.search(r[0])) or POGON.search(p) or re.search(r"avtomatsk\w*(?: \w+){0,2} vrat", cisto(poglavje)): return "avto"
+    if re.search(r"\b(?:rusenje|odstranitev|demontaza)\W*$", c) or re.search(r"izdelav\w* (?:\w+ ){0,2}(?:odprtin|preboj)", c[:80]) or re.search(r"vodnik|\bkabel|kabl", c[:m.start()]): return None
+    c = re.sub(r"drsn\w* (?:nasadil|tecaj|vodil|okovj)\w*(?: za drsn\w* vrata)?", " ", c); m = re.search(VR, OB.sub(lambda q: "_" * len(q[0]), c))
+    if not m: return None
     if m.start() > 220: return None                   # vrata so omenjena le mimogrede
     return "drsna" if DRSNA.search(c) else "industrijska" if INDU.search(c[:m.end() + 40]) else "pozarna" if POZAR.search(c) else "navadna"
 
 def izrez(t, n=230):
     m = re.search(r"(?i)\bvrat|avtomatsk", t); z = max(0, (m.start() if m else 0) - 90)
     return ("…" if z else "") + t[z:z + n].strip() + ("…" if len(t) > z + n else "")
+
+def na_strani(stran, u, naslov, narocnik):
+    """Povezave do popisov in projekta na strani naročnika, ki po imenu sodijo k temu naročilu."""
+    import urllib.parse as U
+    SPL = r"^(?:gradn|izgra|obnov|preno|uredi|izved|javno|naroc|splos|invest|vzdrz|projek|dela|del|prost|stavb|rekon|adapt|opis|popis|dokum)"
+    koren = lambda t: {w[:5] for w in re.findall(r"[a-z]{4,}", cisto(t)) if not re.match(SPL, w)}
+    K = koren(naslov) - koren(narocnik); out = []
+    for m in re.finditer(r"<a[^>]+href=[\"']([^\"']+?\.(?:zip|xlsx|xlsm|xls|rar|7z))[\"'][^>]*>(.*?)</a>", stran, re.S | re.I):
+        h = U.urljoin(u, html.unescape(m[1])); t = re.sub(r"<[^>]+>", " ", m[2]) + " " + re.sub(r"[_\-.]", " ", U.unquote(h.split("/")[-1]))
+        if h.startswith("https://") and K & koren(t) and h not in [q[1] for q in out]: out.append((not re.search("popis", cisto(t)), h))
+    return [h for _, h in sorted(out, key=lambda q: q[0])][:4]
 
 def preberi(ime, b, cas=300):
     R = {"konec": time.time() + cas, "neprebrane": []}; P, om, vid, pov, prebrane, n, vrstic = [], {}, set(), {}, [], 0, 0
@@ -180,7 +195,7 @@ def preberi(ime, b, cas=300):
                     if re.search(r"projekt\w*|popis\w*|dokumentacij\w*|prenes|dostopn", c) or "://" in v and len(v) < 200:
                         for u in re.findall(r"https?://[^\s<>\"')\]]+", v):
                             u = u.rstrip(".,;")
-                            if not re.search(r"enarocanje\.si|ejn\.gov|gov\.si|dkom\.si|uradni-list|pisrs|eur-lex|europa\.eu|ajpes|w3\.org|openxml|microsoft|sicas|halcom|nlb|postarca|si-trust|acord", u): pov.setdefault(u[:300], 1)
+                            if not re.search(r"enarocanje\.si|ejn\.gov|gov\.si|dkom\.si|uradni-list|pisrs|eur-lex|europa\.eu|ajpes|w3\.org|openxml|microsoft|sicas|halcom|nlb|postarca|si-trust|acord|portalerevizija|fidic|eponudbe|jazmp|evropskasredstva|kpk-rs|racunsko|google|youtube|facebook", u): pov.setdefault(u[:300], 1)
         except Exception as e:
             R["neprebrane"].append(kratko(f)); print("   ", kratko(f), type(e).__name__, str(e)[:70])
     red = ("avto", "drsna", "industrijska", "pozarna", "navadna"); P.sort(key=lambda p: red.index(p["v"]))
