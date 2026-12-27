@@ -25,7 +25,7 @@ jobs:
           # Nadaljuje tam, kjer je končalo zadnje uspešno branje. Če ga ni mogoče prenesti, se ustavi, da ne izgubi zbranega.
           I=$(gh run list -R "$GITHUB_REPOSITORY" -w narocila.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D _site/narocila; fi
-          python3 narocila.py --zdaj
+          python3 narocila.py --zdaj ${{ github.event_name == 'push' && '--kratko' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: narocila
