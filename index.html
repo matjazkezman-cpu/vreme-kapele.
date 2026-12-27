@@ -43,6 +43,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 #sunl,#measl{font-size:14px;margin-top:12px}#measl{border-top:1px solid #ffffff40;padding-top:10px}
 #alerts p,#alerts ul{margin:0 0 6px}#alerts ul{list-style:none;padding:0}#alerts>:last-child{margin-bottom:0}#alertbox.calm{padding:11px 16px}#alertbox.calm h2{display:none}#alertbox.calm p{color:var(--soft);font-size:15px}
 #alerts li{padding:12px 14px;border-radius:12px;margin-bottom:8px;color:#17232e;background:#ffd84d}#alerts li.l3{background:#ff9d3c}#alerts li.l4{background:#c62828;color:#fff}#alerts li b{display:block}
+.sg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:12px}.sg div{border-radius:10px;padding:7px 2px;text-align:center;font-size:14px;line-height:1.25;background:var(--chip)}.sg b{display:block}.sg .n1{background:#fff0b8;color:#17232e}.sg .n2{background:#ffbf73;color:#17232e}.sg .n3{background:#c62828;color:#fff}#stormbox.n2{border-color:#e08a1e;border-width:2px}#stormbox.n3{border-color:#c62828;border-width:2px}#stormw{margin-bottom:10px}#stormn{margin-top:10px}
 #bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:10px 0 6px}#bars div{text-align:center;font-size:12px;color:var(--soft)}#bars span{display:flex;align-items:flex-end;height:44px;border-bottom:3px solid var(--line)}#bars i{flex:1;background:var(--cold);border-radius:3px 3px 0 0}
 #hours{overflow-x:auto;margin:0 -16px;padding:0 16px 6px}#hgrid{display:grid;grid-auto-flow:column;grid-auto-columns:58px;width:max-content;text-align:center;font-size:14px}#hgrid svg{width:34px;height:34px;margin:4px auto}#hours small{display:block;color:var(--soft);font-size:13px;line-height:1.3}#hline text{font:600 15px Figtree,system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
 .acts{display:grid;gap:12px;margin:0}.acts p{color:var(--soft);font-size:14px}.acts dd{font-size:18px}
@@ -89,6 +90,9 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 </header>
 <section class="card" id="alertbox"><h2>Opozorila</h2><div id="alerts"></div></section>
 <section class="card" id="soon" hidden><h2 id="soonh"></h2><div id="bars"></div><p class="note">Padavine v mm na 15 minut, Open-Meteo.</p></section>
+<details class="card" id="stormbox"><summary><span id="stormh">Neurja</span></summary><div><p id="stormw"></p><div id="stormg"></div><dl class="more" id="stormd"></dl><p class="note" id="stormn"></p>
+<h3>Pred neurjem</h3><p>Pospravite ali pritrdite predmete na prostem, zaprite okna in senčila, izklopite električne naprave. Avta ne puščajte pod drevesi.</p><h3>Med neurjem</h3><p>Ostanite v stavbi, stran od oken, vode in kovinskih predmetov. Med točo ne hodite reševat avta, vrta ali vinograda.</p><h3>Po neurju</h3><p>Preverite stavbo in okolico. Pretrganih električnih vodov se ne dotikajte. V sili pokličite 112.</p>
+<p class="note" style="margin-top:10px">Napotki so povzeti po <a href="https://www.gov.si/novice/2023-07-21-kako-ravnati-pred-med-in-po-neurjih-ali-mocnimi-nalivi/">gov.si</a>. Ocena ni uradno opozorilo in ne javlja neviht v živo.</p><button type="button" id="stormr" style="margin-top:10px">Odpri radar</button></div></details>
 <section class="card" id="hourly" hidden><h2 id="hoursh">Naslednjih 24 ur</h2><div id="hours" tabindex="0" role="region" aria-label="Napoved po urah"><div id="hgrid"></div></div></section>
 <details class="card" id="actbox"><summary>Najboljši čas za aktivnosti</summary><div><dl class="acts" id="acts"></dl></div></details>
 <details class="card"><summary>Podrobnosti vremena</summary><div><dl class="more" id="det"></dl></div></details>
@@ -280,7 +284,7 @@ const draw=(d,note)=>{
  const g=d.garden,cold=ds.filter(x=>x[0]>today||+local().slice(11,13)<9).slice(0,5).map(x=>[x[0],Math.min(x[1],d.arso?.[x[0]]?.[0]??99)]).find(x=>x[1]<=3),out=[];
  if(ds.length)out.push(['Slana',cold?cap(dayName(cold[0])):'Ni pričakovana',cold?`Najnižja okoli ${deg(cold[1])}. ${cold[1]<=0?'Pozeba občutljivih rastlin je verjetna.':'Pri tleh je lahko pod ničlo.'}`:'V naslednjih petih dneh ostane nad 3°.']);
  if(g){out.push(['Tla, 6 cm',num(g.soil,1)+'°','Izračun modela'],['Dež v zadnjih 7 dneh',num(g.rain7,1)+' mm','Izračun modela'],['Škropljenje',g.spray?cap(dayName(g.spray[0])):'Ni primernega časa',g.spray?`Od ${g.spray[1]}. do ${g.spray[2]}. ure`:'V naslednjih petih dneh'])}
- drawSources(d);
+ drawSources(d);drawStorm(d);
  $('gardens').hidden=!out.length;
  $('garden').innerHTML=out.map(q=>`<div><dt>${q[0]}</dt><dd>${q[1]}</dd><p class="note">${q[2]}</p></div>`).join('')+(g?'<p class="note" style="grid-column:1/-1">Za škropljenje štejejo vsaj tri suhe ure podnevi, tri suhe ure zatem, veter do 15 km/h in 8 do 25°. Vedno upoštevajte navodila sredstva.</p>':'');
  // opozorila
@@ -292,6 +296,25 @@ const draw=(d,note)=>{
  $('alerts').innerHTML=calm?`<p>Brez opozoril ARSO, prebrano ob ${hm(loc(new Date(w.got)).slice(11))}</p>`:(act.length?`<ul>${act.map(q=>`<li class="l${q.level}"><b>${esc(q.event)}</b>${stamp(loc(new Date(q.from)))} do ${stamp(loc(new Date(q.to)))}${q.desc?'<br>'+esc(q.desc):''}</li>`).join('')}</ul>`:fresh?'<p><b>ARSO za jugovzhodno Slovenijo trenutno nima opozoril.</b></p>':'')
  +(fresh?`<p class="note">Prebrano ${stamp(loc(new Date(w.got)))}.</p>`:`<p>${w?'Prebrana opozorila niso več sveža.':'Uradnih opozoril tu ni mogoče prebrati.'} ${link}</p>`)
  +(own.length?`<p>Iz napovedi, ni uradno opozorilo: ${own.join(', ')}.</p>`:'')};
+// ===== Neurja: 0 ni znakov, 1 nizka, 2 srednja, 3 visoka. Pragovi so naši, niso uradni =====
+const NL=['ni znakov','nizka','srednja','visoka'],hail=c=>c==96||c==99;
+const drawStorm=d=>{const S=d.storm,box=$('stormbox'),ok=S&&age(S.at)<=6,now=local().slice(0,13),H=ok?S.h.filter(h=>h.t.slice(0,13)>=now&&(h.c.length||h.e!=null)):[];box.classList.remove('n2','n3');
+ const W=d.warn&&Date.now()-d.warn.got<108e5?d.warn.list.filter(q=>/nevih|neurj/i.test(q.event)&&Date.parse(q.to)>Date.now()):[],off=t=>Math.max(0,...W.filter(q=>loc(new Date(q.from)).slice(0,13)<=t.slice(0,13)&&loc(new Date(q.to))>t).map(q=>q.level>2?3:2));
+ if(H.length<6){$('stormh').textContent=W.length?'Neurja: velja uradno opozorilo ARSO':'Neurja: ocena trenutno ni dosegljiva';$('stormw').textContent=W.length?'Podrobnosti so v razdelku Opozorila. Ocene po urah trenutno ni.':'Podatkov o nevihtah ni mogoče naložiti. To ne pomeni, da nevarnosti ni.';$('stormg').innerHTML=$('stormd').innerHTML=$('stormn').textContent='';if(W.length)box.classList.add('n'+(Math.max(...W.map(q=>q.level))>2?3:2));return}
+ const M=Object.entries(d.models||{}).filter(q=>q[0]!='dhmz').map(q=>new Map((q[1].hours||[]).filter(h=>h[3]!=null).map(h=>[h[0],h[3]]))).filter(m=>m.size);
+ for(const h of H){const c=Math.max(-1,...h.c),v=M.map(m=>m.get(h.t)).filter(x=>x!=null);h.n=v.filter(x=>x>=95).length;h.hl=h.c.some(hail)||v.filter(hail).length>1;const conv=c>=95||h.l>1||h.n>=3;
+  h.s=h.hl||c==97||conv&&(h.g>=60||h.r>=15||h.e>=1500)?3:conv||h.e>=1000&&h.r>=.5?2:h.n||h.e>=400&&(h.p>=30||h.r>=.2)?1:0;h.o=off(h.t);h.s=Math.max(h.s,h.o)}
+ const L=Math.max(...H.map(h=>h.s)),i=H.findIndex(h=>h.s==L);let j=i;while(j+1<H.length&&H[j+1].s==L)j++;const E=H.slice(i,j+1),hr=t=>+t.slice(11,13),end=(hr(H[j].t)+1)%24,
+ span=`${dayName(H[i].t)} ${i==j?`okoli ${hr(H[i].t)}. ure`:`od ${hr(H[i].t)}. do ${end}. ure${H[j].t.slice(0,10)!=H[i].t.slice(0,10)?` (${dayName(H[j].t)})`:''}`}`,mx=(f,a=E)=>{const v=a.map(f).filter(x=>x!=null);return v.length?Math.max(...v):null},near=H.slice(Math.max(0,i-1),j+2);
+ $('stormh').textContent=L?`Neurja: ${NL[L]} ogroženost, ${span}`:'Neurja: ni znakov za naslednjih '+(H.length>=46?48:H.length)+' ur';if(L>1)box.classList.add('n'+L);
+ const why=[E.some(h=>h.o)&&'velja uradno opozorilo ARSO',E.some(h=>h.hl)&&'možna je toča',mx(h=>h.l)>1&&'možne so strele',mx(h=>h.e)>=400&&'ozračje je nestabilno',mx(h=>h.g,near)>=60&&'možni so močni sunki',mx(h=>h.r,near)>=15&&'možen je naliv'].filter(Boolean);
+ $('stormw').textContent=L?`${why.length?cap(why.join(', ')):'Nevihto kaže vsaj eden od virov'}. Nevihta lahko nastane tudi drugje in prej, kot kaže napoved.`:'Modeli za Kapele ne kažejo neviht.';
+ // trije stolpci ur skupaj
+ let out='',day='';for(let k=0;k<H.length;){const t=H[k].t,b=Math.floor(hr(t)/3)*3;let q=k;while(q<H.length&&H[q].t.slice(0,10)==t.slice(0,10)&&hr(H[q].t)<b+3)q++;const s=Math.max(...H.slice(k,q).map(h=>h.s));if(t.slice(0,10)!=day){out+=(day?'</div>':'')+`<h3>${cap(dayName(t))}</h3><div class="sg">`;day=t.slice(0,10)}out+=`<div class="n${s}">${hr(t)}–${b+3}<b>${s?NL[s]:'–'}</b></div>`;k=q}$('stormg').innerHTML=out+'</div>';
+ const ev=L?H.filter(h=>h.s):H,hh=H.find(h=>h.hl),cn=M.filter(m=>[...m].some(q=>q[1]>=95&&q[0]>=now)).length;
+ $('stormd').innerHTML=[['Najmočnejši sunki',num(mx(h=>h.g,ev))+' km/h'],['Najmočnejši naliv',num(mx(h=>h.r,ev),1)+' mm na uro'],['Toča',hh?`Možna ${dayName(hh.t)} okoli ${hr(hh.t)}. ure`:'Ni v napovedi'],['Strinjanje virov',M.length?`Nevihto kaže ${cn} od ${M.length}`:'Ni podatka']].map(q=>`<div><dt>${q[0]}</dt><dd>${q[1]}</dd></div>`).join('');
+ $('stormn').textContent=`${L?'Sunki in naliv veljajo za ure z ogroženostjo.':'Sunki in naliv veljajo za celih 48 ur.'} Vsi modeli neviht in toče ne znajo napovedati${S.d2?'':', podatka o možnosti strel pa trenutno ni'}. Osveženo ob ${hm(S.at.slice(11))}.`};
+$('stormr').onclick=()=>tab('radar',1);
 // viri
 const OM='https://api.open-meteo.com/v1/forecast?latitude=45.9313&longitude=15.6786&elevation=220&timezone=Europe%2FLjubljana';
 const get=async(u,as='json')=>{const s=new AbortController(),t=setTimeout(()=>s.abort(),12000);try{const r=await fetch(u,{signal:s.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);return await r[as]()}finally{clearTimeout(t)}};
@@ -299,12 +322,16 @@ const main=async()=>{const j=await get(OM+'&forecast_days=16&forecast_hours=24&c
  return{at:c.time,src:'om',now:{t:c.temperature_2m,k:kind(c.weather_code),txt:text(c.weather_code),day:c.is_day,feel:c.apparent_temperature,hum:c.relative_humidity_2m,wind:c.wind_speed_10m,gust:c.wind_gusts_10m,dir:c.wind_direction_10m,press:c.pressure_msl},
  hours:h.time.map((t,i)=>[t,h.temperature_2m[i],kind(h.weather_code[i]),h.precipitation_probability[i],h.precipitation[i],h.is_day[i],h.cloud_cover?.[i],h.relative_humidity_2m?.[i],h.wind_speed_10m?.[i],h.apparent_temperature?.[i]]),
  days:d.time.map((t,i)=>[t,d.temperature_2m_min[i],d.temperature_2m_max[i],d.precipitation_probability_max[i],d.precipitation_sum[i],d.wind_gusts_10m_max[i],kind(d.weather_code[i]),[d.sunrise[i].slice(11,16),d.sunset[i].slice(11,16)],d.uv_index_max[i],d.wind_direction_10m_dominant[i]])}};
+// Neurja: 48 ur, osnovna napoved in ICON-D2, ki edini računa možnost strel
+const storms=()=>cached('neurja',40,async()=>{const q=OM+'&forecast_hours=48&hourly=weather_code,cape,precipitation,wind_gusts_10m',[a,b]=await Promise.allSettled([get(q+',precipitation_probability'),get(q+',lightning_potential&models=dwd_icon_d2').catch(()=>get(q+',lightning_potential&models=icon_d2'))]),x=a.value?.hourly,y=b.value?.hourly;if(!x&&!y)throw Error('neurja');
+ const f=(o,n,m,t)=>{const i=o?o.time.indexOf(t):-1;return i<0?null:col(o,n,m)[i]??null},mx=(...v)=>{const w=v.filter(z=>z!=null);return w.length?Math.max(...w):null},D='dwd_icon_d2',g=(n,t)=>[f(x,n,'',t),f(y,n,D,t)??f(y,n,'icon_d2',t)];
+ return{at:local(),d2:!!y&&y.time.some(t=>g('lightning_potential',t)[1]!=null),h:(x||y).time.map(t=>({t,c:g('weather_code',t).filter(v=>v!=null),e:mx(...g('cape',t)),r:mx(...g('precipitation',t)),g:mx(...g('wind_gusts_10m',t)),p:f(x,'precipitation_probability','',t),l:g('lightning_potential',t)[1]}))}});
 const soon=async()=>{const m=(await get(OM+'&forecast_minutely_15=9&minutely_15=precipitation')).minutely_15;return m.time.map((t,i)=>[t,m.precipitation[i]])};
 // Počasi spremenljivi podatki ostanejo v predpomnilniku
 const cached=async(k,min,fn)=>{const K=KEY+'-'+k;let o;try{o=JSON.parse(localStorage.getItem(K))}catch{}if(o&&Date.now()-o.t<min*6e4)return o.v;const v=await fn();try{localStorage.setItem(K,JSON.stringify({t:Date.now(),v}))}catch{}return v};
 const each=async fn=>{const ks=Object.keys(NAMES),q=await Promise.allSettled(ks.map(fn)),o={};q.forEach((x,i)=>{if(x.status=='fulfilled'&&x.value)o[ks[i]]=x.value});if(!Object.keys(o).length)throw Error('brez virov');return o};
 const col=(o,n,m)=>o?.[n]||o?.[n+'_'+m]||[];
-const models=()=>cached('viri',55,()=>each(async m=>{const j=await get(OM+'&forecast_days=16&forecast_hours=24&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code&hourly=temperature_2m,precipitation,weather_code&models='+m),d=j.daily,h=j.hourly;
+const models=()=>cached('viri',55,()=>each(async m=>{const j=await get(OM+'&forecast_days=16&forecast_hours=48&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code&hourly=temperature_2m,precipitation,weather_code&models='+m),d=j.daily,h=j.hourly;
  const hi=col(d,'temperature_2m_max',m).slice(),z=hi.findLastIndex(v=>v!=null);if(z<0)return null;if(z<8)hi[z]=null;
  return{days:{time:d.time,hi,lo:col(d,'temperature_2m_min',m),p:col(d,'precipitation_sum',m),g:col(d,'wind_gusts_10m_max',m),c:col(d,'weather_code',m)},hours:h.time.map((t,i)=>[t,col(h,'temperature_2m',m)[i],col(h,'precipitation',m)[i],col(h,'weather_code',m)[i]])}}));
 // DHMZ za Zaprešić, najbližji kraj z njihovo napovedjo; datoteko pripravi gostovanje
@@ -359,17 +386,17 @@ const keepable=()=>{if(data.src!='om'||!(age(data.at)<=6))return null;const hour
 let data=SAVED,last=0,busy=false;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.at>SAVED.at&&s.days)data=s}catch{}
 const load=async()=>{if(busy)return;busy=true;last=Date.now();$('refresh').disabled=true;$('status').textContent='Nalagam sprotne podatke …';
- const[a,b,c0,g,r,w,m,e,z,dh]=(await Promise.allSettled([main(),soon(),models(),garden(),arso(),warn(),meas(),ensemble(),history().then(async q=>({q,s:await verify(q)})),dhmz()])).map(x=>x.status=='fulfilled'?x.value:null);
+ const[a,b,c0,g,r,w,m,e,z,dh,st]=(await Promise.allSettled([main(),soon(),models(),garden(),arso(),warn(),meas(),ensemble(),history().then(async q=>({q,s:await verify(q)})),dhmz(),storms()])).map(x=>x.status=='fulfilled'?x.value:null);
  const base=a||r?.view,c=c0||dh?{...c0,...(dh&&{dhmz:dh})}:null;
   const newest=p=>{const q=z&&[...z.q[p]].sort((a,b)=>a[0]<b[0]?1:-1)[0];return q&&Date.now()-Date.parse(q[0]+'Z')<108e5?q:null};
   const near=z?{cerklje:[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).sort((a,b)=>a[0]<b[0]?-1:1),rest:[['Krapina','krapina'],['Rogaška Slatina','rogaska']].map(q=>[q[0],newest(q[1])]).filter(q=>q[1]).map(q=>[q[0],...q[1]])}:null;
-  const state=[['Open-Meteo, osnovna napoved',a],['Open-Meteo, padavine na 15 minut',b],[`Open-Meteo, modeli (${Object.keys(c0||{}).length} od ${Object.keys(NAMES).length})`,c0],['NOAA GEFS, 17. do 20. dan',e],['ARSO, napoved',r],['ARSO, opozorila',w],['ARSO, meritve',m],['DHMZ, napoved',dh],['Ocena točnosti',z]].map(q=>[q[0],!!q[1]]);
- const keep=a?null:keepable();
- if(keep){const h=keep.hours[0];data={...keep,kept:true,delta:null,now:{t:h[1],k:h[2],txt:TXT[h[2]],day:h[5],hum:h[7],wind:h[8],feel:h[9]},arso:r?.map||keep.arso,warn:w||keep.warn,meas:m,near,state};draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
+  const state=[['Open-Meteo, osnovna napoved',a],['Open-Meteo, padavine na 15 minut',b],[`Open-Meteo, modeli (${Object.keys(c0||{}).length} od ${Object.keys(NAMES).length})`,c0],['NOAA GEFS, 17. do 20. dan',e],['ARSO, napoved',r],['ARSO, opozorila',w],['ARSO, meritve',m],['DHMZ, napoved',dh],['Open-Meteo, neurja',st],['Ocena točnosti',z]].map(q=>[q[0],!!q[1]]);
+ const storm=st||(data.storm&&age(data.storm.at)<=6?data.storm:null),keep=a?null:keepable();
+ if(keep){const h=keep.hours[0];data={...keep,kept:true,delta:null,now:{t:h[1],k:h[2],txt:TXT[h[2]],day:h[5],hum:h[7],wind:h[8],feel:h[9]},arso:r?.map||keep.arso,warn:w||keep.warn,meas:m,near,state,storm};draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
  else if(base){let delta=null;try{if(a&&z)delta=await nowcast(z)}catch{}
   const end=base.days[base.days.length-1][0],h24=z&&[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).map(q=>q[1]);
-  data=choose({near,state,...base,days:base.days.filter(x=>x[1]!=null&&x[2]!=null).concat((e||[]).filter(x=>x[0]>end)).slice(0,20),score:z?.s.temp||null,rain:z?.s.rain||null,delta,hist24:h24?.length?[Math.min(...h24),Math.max(...h24),h24.length]:null,arsoHours:r?.view.hours,soon:b,models:c,garden:g,arso:r?.map||null,warn:w||data.warn,meas:m});draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
- else draw(data,`Sprotni podatki tu niso dosegljivi. Prikazana je napoved, shranjena ${stamp(data.at)}`);
+  data=choose({near,state,storm,...base,days:base.days.filter(x=>x[1]!=null&&x[2]!=null).concat((e||[]).filter(x=>x[0]>end)).slice(0,20),score:z?.s.temp||null,rain:z?.s.rain||null,delta,hist24:h24?.length?[Math.min(...h24),Math.max(...h24),h24.length]:null,arsoHours:r?.view.hours,soon:b,models:c,garden:g,arso:r?.map||null,warn:w||data.warn,meas:m});draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
+ else draw({...data,storm,warn:w||data.warn},`Sprotni podatki tu niso dosegljivi. Prikazana je napoved, shranjena ${stamp(data.at)}`);
  $('rimg').src='https://meteo.arso.gov.si/uploads/probase/www/observ/radar/si0-rm-anim.gif?t='+Math.floor(Date.now()/3e5);
  busy=false;$('refresh').disabled=false};
 $('rimg').addEventListener('error',()=>{$('rimg').hidden=true;$('rnote').textContent='Radarska slika ARSO tu ni dosegljiva.'});$('rimg').addEventListener('load',()=>{$('rimg').hidden=false;$('rnote').textContent='Animacija zadnjih radarskih slik ARSO.'});

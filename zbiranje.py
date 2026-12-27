@@ -46,7 +46,12 @@ def dez():
     for g in x.iter("grad"):
         if g.findtext("ime").strip() == "Krapina":
             return [key(d), str(float(g.findtext("kolicina")))]
-    raise ValueError("Krapine ni v podatkih")
+    # DHMZ našteje samo postaje z dežjem. Suho velja od 10h UTC naprej, če postaja sicer poroča.
+    if x.findtext(".//termin").strip() != "7" or now < d + D.timedelta(hours=4):
+        raise ValueError("Krapine še ni v podatkih")
+    if krapina()[1] < key(d):
+        raise ValueError("postaja Krapina ne poroča")
+    return [key(d), "0.0"]
 
 def krapina():
     x = X.parse("dhmz_meritve.xml").getroot()
@@ -79,7 +84,7 @@ write("zgodovina.csv", H1, [hist[k] for k in sorted(hist)])
 H3 = ["cas_utc", "mm_24h"]
 mokro = {r[0]: r for r in read("padavine.csv", H3) if r[0] >= old}
 r = poskusi("Dež Krapina", dez)
-if r:
+if r and (float(r[1]) > 0 or r[0] not in mokro):   # 0 nikoli ne prepiše izmerjenega dežja
     mokro[r[0]] = r
 write("padavine.csv", H3, [mokro[k] for k in sorted(mokro)])
 
