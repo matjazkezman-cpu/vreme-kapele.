@@ -31,6 +31,11 @@ jobs:
             K=$(curl -sSL --retry 3 --max-time 60 -o "staro/$f" -w '%{http_code}' "${STRAN%/}/arso/$f?t=$(date +%s)" || true)
             if [ "$K" = 404 ]; then rm -f "staro/$f"; elif [ "$K" != 200 ]; then echo "::error::Zgodovina ni dosegljiva ($K)"; exit 1; fi
           done
+          mkdir -p _site/narocila; cp narocila/* _site/narocila/
+          for f in podatki.json stanje.json; do
+            K=$(curl -sSL --retry 3 --max-time 60 -o "_site/narocila/$f" -w '%{http_code}' "${STRAN%/}/narocila/$f?t=$(date +%s)" || true)
+            if [ "$K" = 404 ]; then rm -f "_site/narocila/$f"; elif [ "$K" != 200 ]; then echo "::error::Shranjena naročila niso dosegljiva ($K)"; exit 1; fi
+          done
           cp index.html manifest.json ikona.png _site/
           mkdir -p _site/jadran/podatki; cp jadran/* _site/jadran/
           for f in cas.json cap0.xml cap1.xml cap2.xml pomorci.xml; do
@@ -60,6 +65,7 @@ jobs:
           python3 zbiranje.py
           python3 jadran.py
           python3 nevihte.py
+          python3 narocila.py || echo '::warning::Naročil ni bilo mogoče osvežiti'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
