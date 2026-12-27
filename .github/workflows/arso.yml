@@ -32,6 +32,10 @@ jobs:
             if [ "$K" = 404 ]; then rm -f "staro/$f"; elif [ "$K" != 200 ]; then echo "::error::Zgodovina ni dosegljiva ($K)"; exit 1; fi
           done
           cp index.html manifest.json ikona.png _site/
+          mkdir -p _site/jadran/podatki; cp jadran/* _site/jadran/
+          for f in cas.json cap0.xml cap1.xml cap2.xml pomorci.xml; do
+            curl -fsSL --retry 2 --max-time 30 -o "_site/jadran/podatki/$f" "${STRAN%/}/jadran/podatki/$f?t=$(date +%s)" || rm -f "_site/jadran/podatki/$f"
+          done
           # Ce vir ne odgovori, ostanejo zadnji podatki s svojim casom; aplikacija pove, kdaj niso vec svezi.
           for f in opozorila.xml cas.txt meritve.html dhmz.json; do
             curl -fsSL --retry 2 --max-time 30 -o "_site/arso/$f" "${STRAN%/}/arso/$f?t=$(date +%s)" || rm -f "_site/arso/$f"
@@ -45,10 +49,15 @@ jobs:
           beri 40 dhmz.xml "https://meteo.hr/7d_graf_i_simboli.xml" &
           beri 15 dhmz_meritve.xml "https://vrijeme.hr/hrvatska_n.xml" &
           beri 15 dhmz_oborina.xml "https://vrijeme.hr/oborina.xml" &
+          beri 15 j-cap0.xml "https://meteo.hr/upozorenja/cap_hr_today.xml" &
+          beri 15 j-cap1.xml "https://meteo.hr/upozorenja/cap_hr_tomorrow.xml" &
+          beri 15 j-cap2.xml "https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml" &
+          beri 15 j-pomorci.xml "https://prognoza.hr/pomorci.xml" &
           wait
           if [ -s nova.xml ]; then mv nova.xml _site/arso/opozorila.xml; date -u +%Y-%m-%dT%H:%M:%SZ > _site/arso/cas.txt; fi
           if [ -s nove.html ]; then mv nove.html _site/arso/meritve.html; fi
           python3 zbiranje.py
+          python3 jadran.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
