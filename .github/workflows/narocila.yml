@@ -2,7 +2,7 @@ name: Naročila
 on:
   workflow_dispatch:
   push:
-    paths: [narocila.py, .github/workflows/narocila.yml]
+    paths: [narocila.py, popisi.py, .github/workflows/narocila.yml]
   schedule:
     - cron: "17 4,13 * * *"
 permissions:
@@ -25,7 +25,9 @@ jobs:
           # Nadaljuje tam, kjer je končalo zadnje uspešno branje. Če ga ni mogoče prenesti, se ustavi, da ne izgubi zbranega.
           I=$(gh run list -R "$GITHUB_REPOSITORY" -w narocila.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D _site/narocila; fi
-          python3 narocila.py --zdaj ${{ github.event_name == 'push' && '--kratko' || '' }}
+          python3 -m pip install -q --break-system-packages openpyxl xlrd
+          which pdftotext >/dev/null || sudo apt-get install -y -qq poppler-utils >/dev/null
+          python3 narocila.py --zdaj ${{ github.event_name == 'push' && '--popisi' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: narocila

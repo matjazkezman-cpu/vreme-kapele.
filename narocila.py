@@ -1,7 +1,8 @@
 """Zbere javna naročila za avtomatska vrata in visoke gradnje v Sloveniji.
 Vir: Javne informacije Slovenije – portal javnih naročil (CC BY 4.0, podatki.gov.si/dataset/api-pjn) in strani naročnikov.
 Omejitve portala: največ 1000 neuspešnih in 10.000 uspešnih zahtev v 30 minutah, branje največ dvakrat na dan."""
-import datetime as D, html, io, json, os, re, shutil, subprocess, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request, zipfile
+import datetime as D, html, json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import popisi
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 OUT, TZ = "_site/narocila/", ZoneInfo("Europe/Ljubljana")
@@ -19,9 +20,6 @@ VR = r"\bvrat(?:a|i|ih|om|ami|mi)?\b"
 VRSTA = r"(?:avtomat\w*|samodejn\w*|drsn\w*|vrtljiv\w*|karusel\w*|teleskopsk\w*|hermetic\w*|hitrotekoc\w*|hitr\w+ rol\w*|sekcijsk\w*|dvizn\w*|garazn\w*|industrijsk\w*|rolo|nihajn\w*|pozarn\w*|protipozarn\w*|evakuacijsk\w*)"
 AVTO = re.compile(r"(?:avtomatsk\w*|samodejn\w*|drsn\w*|vrtljiv\w*|karusel\w*|teleskopsk\w*|hermetic\w*)(?: [\w,\-/]+){0,4} " + VR[2:] + r"|" + VR + r"(?: [\w,\-/]+){0,3} (?:avtomatsk\w*|na senzor\w*|s pogonom)|pogon\w* (?:\w+ ){0,4}" + VR[2:] + r"|avtomatik\w* (?:za )?(?:\w+ )?" + VR[2:])
 B = r"(?:[ ,;:()/\-]+[\w,.\-/]+){0,5}[ ,;:()/\-]+"
-# v popisih ločimo res avtomatska vrata od navadnih drsnih
-RES = re.compile(r"(?:\bavtomatsk\w*|\bsamodejn\w*|\bkarusel\w*|\bvrtljiv\w*|\bhermeticn\w*)" + B + VR + "|" + VR + B + r"(?:avtomatsk\w* (?:odpir|drsn|vrat|pogon)\w*|samodejn\w* odpir\w*|elektricn\w* pogon\w*|motorn\w* pogon\w*|senzor\w*|radar\w*)|avtomatik\w* za (?:\w+ )?" + VR[2:] + r"|en ?16005")
-DRSNA = re.compile(r"\bdrsn\w*" + B + VR + "|" + VR + B + r"drsn\w*")
 POSEBNA = re.compile(VRSTA + r"(?: [\w,\-/]+){0,4} " + VR[2:])
 # »vrat« je tudi del telesa: sama beseda šteje le ob gradbenem ali vzdrževalnem pomenu
 SPLOSNA = re.compile(r"\bvrata\b|\bvrati\b|\bvratih\b|\b(?:vhodn\w*|notranj\w*|lesen\w*|kovinsk\w*|steklen\w*|balkonsk\w*|zunanj\w*|servisiranj\w*|vzdrzevanj\w*|popravil\w*|montaz\w*|vgradnj\w*|dobav\w*|menjav\w*|zamenjav\w*|nabav\w*|oken(?: in)?)(?: [\w,\-/]+){0,4} vrat\b")
@@ -122,6 +120,8 @@ def zapis(j, C):
     cpv = [C[i][0] for i in dict.fromkeys(ids) if i in C]
     opis = " . ".join(dict.fromkeys(x for x in [j.get("kratekOpis")] + [y.get(k) for y in sk for k in ("naslov", "opis")] if x))
     vr = j.get("idSifNarociloVrsta"); nar = (j.get("narocnik") or [{}])[0]; z = razvrsti(j.get("naslov") or "", opis, cpv, vr, nar.get("naziv") or "")
+    # druge gradnje: pokažemo jih le, če popis del vsebuje avtomatska ali drsna vrata
+    if not z and vr == 3 and not NIZKA.search(cisto(j.get("naslov") or "")): z = ("gradnje", 0, ["Vrata so najdena v popisu del"])
     if not z: return None
     od = j.get("obrazecOddaja") or []
     # kateri sklopi so za nas
@@ -143,45 +143,10 @@ def zapis(j, C):
     elif q["rok"]: q["faza"] = "razpis"
     elif re.match(r"ODL|POG|DOD", k) or j.get("obrazecSprememba"): return None
     else: q["faza"] = "napoved"
+    if not q["stopnja"] and q["faza"] != "razpis": return None
     return q
 
 # ---------- Popisi del ----------
-def besedilo(ime, b, globina=0):
-    e = ime.lower().rsplit(".", 1)[-1]
-    if e == "zip" and globina < 3:
-        z = zipfile.ZipFile(io.BytesIO(b)); n = 0
-        for i in sorted(z.infolist(), key=lambda i: not re.search(r"popis|predracun|specifik", cisto(i.filename))):
-            if i.is_dir() or i.file_size > 60_000_000 or n > 60 or time.time() > st.get("dok_konec", 1e12): continue
-            if i.filename.lower().rsplit(".", 1)[-1] in ("zip", "xlsx", "xlsm", "docx", "pdf", "xls", "doc", "rar", "7z"):
-                n += 1
-                try: yield from besedilo(i.filename, z.read(i), globina + 1)
-                except Exception: pass
-    elif e in ("xlsx", "xlsm", "docx"):
-        z = zipfile.ZipFile(io.BytesIO(b))
-        for i in z.infolist():
-            if re.search(r"sharedStrings\.xml|word/document\.xml|worksheets/sheet\d+\.xml", i.filename) and i.file_size < 80_000_000:
-                x = z.read(i).decode("utf-8", "ignore")
-                if "worksheets" in i.filename and "<is>" not in x: continue
-                yield ime, html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</(?:si|is|w:p|w:tc)>", "\n", x)))
-    elif e in ("xls", "doc"):      # stari zapis: besedilo je v datoteki kot latin-1 ali UTF-16
-        for t in (b.decode("latin-1"), b.decode("utf-16-le", "ignore"), b[1:].decode("utf-16-le", "ignore")):
-            yield ime, "\n".join(re.findall(r"[\w ,.;:()/%+\-čšžČŠŽćđ]{9,}", t))
-    elif e in ("rar", "7z") and globina < 3 and shutil.which("7z"):
-        import tempfile
-        with tempfile.TemporaryDirectory() as m:
-            with open(m + "/a." + e, "wb") as f: f.write(b)
-            subprocess.run(["7z", "x", "-y", "-o" + m + "/v", m + "/a." + e], capture_output=True, timeout=120)
-            for k, _, D_ in os.walk(m + "/v"):
-                for x in D_[:60]:
-                    d = os.path.join(k, x)
-                    if not os.path.islink(d) and os.path.getsize(d) < 60_000_000:
-                        with open(d, "rb") as f: yield from besedilo(x, f.read(), globina + 1)
-    elif e == "pdf":
-        with open("popis.pdf", "wb") as f: f.write(b)
-        if not shutil.which("pdftotext"): subprocess.run("sudo apt-get install -y -qq poppler-utils", shell=True, capture_output=True, timeout=90)
-        r = subprocess.run(["pdftotext", "-layout", "popis.pdf", "-"], capture_output=True, timeout=40)
-        if r.stdout: yield ime, r.stdout.decode("utf-8", "ignore")
-
 def preglej(q):
     """Poišče avtomatska vrata v razpisni dokumentaciji, če je ta na portalu javnih naročil."""
     if not q["dok"].startswith(API + "datoteka/get"): return {"stanje": "zunaj"}
@@ -192,21 +157,8 @@ def preglej(q):
         pocakaj(); b = odpri(q["dok"], 120, 300_000_000)
     except Exception as e:
         return {"stanje": "napaka", "zakaj": str(e)[:80]}
-    zad, dr, n = {}, {}, 0; st["dok_konec"] = time.time() + 300
-    try:
-        for f, t in besedilo(ime, b):
-            n += 1
-            for v in t.split("\n"):
-                v = re.sub(r"\s+", " ", v).strip()
-                if len(v) < 8: continue
-                c = cisto(v); m = RES.search(c); m = None if m and re.search(r"odklopnik|omaric|varovalk|zapiral|dvigal|kabin|garniral", m[0]) else m; kam = zad if m else dr; m = m or DRSNA.search(c)
-                if m and len(kam) < 200:
-                    z = max(0, m.start() - 60); i = ("…" if z else "") + v[z:m.end() + 90].strip() + ("…" if len(v) > m.end() + 90 else "")
-                    kam.setdefault(i, [f.replace("\\", "/").split("/")[-1][:80], i])
-    except Exception as e:
-        if not n: return {"stanje": "napaka", "zakaj": str(e)[:80]}
-    u = list((zad or dr).values())
-    return {"stanje": "najdeno" if zad else "drsna" if dr else "ni" if n else "neberljivo", "stevilo": len(u), "primeri": u[:4], "datotek": n}
+    try: return popisi.preberi(ime, b)
+    except Exception as e: return {"stanje": "napaka", "zakaj": f"{type(e).__name__} {e}"[:80]}
 
 # ---------- Strani naročnikov ----------
 MES = {m: i + 1 for i, m in enumerate("jan feb mar apr maj jun jul avg sep okt nov dec".split())}
@@ -261,7 +213,8 @@ def main():
         print("Naročila: naslednje branje še ni na vrsti"); return
     t0 = time.time(); C = sifrant(); st["ok"] += 1
     vrh, dno = S.get("vrh", ZACETEK), S.get("dno", ZACETEK + 1); osn = {int(k): v for k, v in S.get("osnutki", {}).items()}
-    N = {str(q["id"]): q for q in P["narocila"]}; danes = str(now().date()); novih = 0
+    if S.get("razred") != 2: S.pop("konec", None); dno = vrh + 1      # enkrat znova prebere že prebrane objave, da zajame še druge gradnje
+    N = {str(q["id"]): q for q in P["narocila"] + S.get("ostale", [])}; samo = "--popisi" in sys.argv; danes = str(now().date()); novih = 0
     def obdelaj(i, j):
         nonlocal novih
         if j in ("osnutek", None): osn.setdefault(i, danes); return
@@ -269,7 +222,7 @@ def main():
             osn.pop(i, None); novih += 1; q = zapis(j, C)
             if q: N[str(i)] = q
         elif j == "ni": osn.pop(i, None)
-    gre = lambda m=NAPAK: st["napak"] < m and st["ok"] < USPEHOV and time.time() - t0 < CAS and not st.get("stop")
+    gre = lambda m=NAPAK: st["napak"] < m and st["ok"] < USPEHOV and time.time() - t0 < CAS and not st.get("stop") and not samo
     with ThreadPoolExecutor(1) as ex:
         def skupaj(ids):
             r = list(zip(ids, ex.map(obrazec, ids)))
@@ -304,7 +257,7 @@ def main():
             if sum(j is None for _, j in r) > 13: break
             dno -= 40; prazno = 0 if ima(r) else prazno + 40
             dat = [j["objavaDejanskaDatum"][:10] for _, j in r if isinstance(j, dict) and j.get("objavaDejanskaDatum")]
-            if dat: S["do"] = min(dat)
+            if dat: S["do"] = min(dat + ([S["do"]] if S.get("do") else []))
             if dat and (now().date() - D.date.fromisoformat(max(dat))).days > NAZAJ: S["konec"] = 1
             if prazno >= 40:
                 lo, hi = (dno - 1) // 10000 * 10000, dno
@@ -316,27 +269,31 @@ def main():
                     dno = min(dno, hi + 10)
                 elif gre(): dno = lo
                 prazno = 0
-    ev, ss = strani()
+    ev, ss = strani() if not samo else ([], P.get("viri", [])[1:])
     for q in ev: N[q["id"]] = q
     # isti postopek ima lahko popravke: velja zadnja objava iste faze; oddaja zapre razpis
     po = {}
     for q in sorted(N.values(), key=lambda q: q["objava"]):
         k = (q["jn"] if q["jn"].startswith("JN") else q["id"], q["faza"]); s = po.get(k)
-        if s and "popis" in s and s["dok"] == q["dok"]: q.setdefault("popis", s["popis"])
+        if s and "popis" in s and s["dok"] == q["dok"]: q.setdefault("popis", {**s["popis"], "znova": 1})      # popravek razpisa ima lahko nov popis
         po[k] = q
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0
+    zdaj = now().isoformat(); n = 0; V = 3
     for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])):
-        if q["skupina"] == "gradnje" and q["faza"] == "razpis" and q["rok"] > zdaj and (q.get("popis", {}).get("stanje") in (None, "napaka") or q["popis"].get("v") != 2) and (q.get("popis", {}).get("poskusov", 0) < 3 or q["popis"].get("v") != 2) and n < 60 and time.time() - t0 < CAS + 1200 and not st.get("stop"):
-            n += 1; p = preglej(q); p["poskusov"] = (q.get("popis", {}).get("poskusov", 0) if q.get("popis", {}).get("v") == 2 else 0) + 1; p["v"] = 2; q["popis"] = p
-            print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("stevilo", ""), p.get("datotek", ""), p.get("zakaj", ""), "|", [z[1][:120] for z in p.get("primeri", [])[:2]], flush=True)
+        if q["faza"] != "razpis" or q["rok"] <= zdaj or not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
+        p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
+        if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
+            n += 1; p = {**preglej(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
+            print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
+    ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and q["rok"] > zdaj]
+    L = [q for q in L if q["stopnja"] or q.get("popis", {}).get("stanje") in ("najdeno", "drsna")]
     L.sort(key=lambda q: q["objava"], reverse=True)
-    pisi("podatki.json", {"cas": int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
-    pisi("stanje.json", {**{k: v for k, v in S.items() if k in ("do", "konec")}, "cas": int(time.time()), "vrh": vrh, "dno": dno, "osnutki": osn, "preverjeno": prev})
+    pisi("podatki.json", {"cas": P.get("cas") if samo else int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
+    pisi("stanje.json", {**{k: v for k, v in S.items() if k in ("do", "konec")}, "razred": S.get("razred") if samo else 2, "ostale": ostale, "cas": S.get("cas") if samo else int(time.time()), "vrh": vrh, "dno": dno, "osnutki": osn, "preverjeno": prev})
     if neznano: print("::warning::Naročila, nepričakovani odgovori:", dict(sorted(neznano.items(), key=lambda q: -q[1])[:6]))
-    print(f"Naročila: prebranih {novih}, zahtev {st['ok']}, neuspešnih {st['napak']}, zavrnitev {st.get('zavrnitev', 0)}, primernih {len(L)}, popisov {n}, vrh {vrh}, dno {dno}, do {S.get('do')}, {int(time.time() - t0)} s")
+    print(f"Naročila: prebranih {novih}, zahtev {st['ok']}, neuspešnih {st['napak']}, zavrnitev {st.get('zavrnitev', 0)}, primernih {len(L)}, drugih gradenj {len(ostale)}, popisov {n}, vrh {vrh}, dno {dno}, do {S.get('do')}, {int(time.time() - t0)} s")
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); main()
