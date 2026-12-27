@@ -107,9 +107,12 @@ def koda(c):
     s = str(int(c)) if isinstance(c, float) and c == int(c) else str(c).strip()
     return s if len(s) < 14 and KODA.match(s) else ""
 
+DODATEK = re.compile(r"zapor|prejemnik|samozapir|zapiral|\bgumb|kljuk|terminal|kljucavnic|magnet|stikal|odbojnik|sinhron|cilind|letv|\bprag|resetk|nalepk|tesnil|zatic|nasadil")
+
 def postavke(vrste):
-    """Popis -> [(številka, besedilo, enota, količina)]. Opis je lahko v več vrsticah nad ali pod količino."""
-    out, glava, gst, poglavje, zad = [], [], "", "", None
+    """Popis -> [(številka, besedilo, enota, količina, poglavje, dodatek)]. Opis je lahko v več vrsticah nad ali pod količino.
+    glava = besedilo oštevilčene postavke; sveze = kar je napisano od zadnje količine naprej."""
+    out, glava, sveze, gst, poglavje, zad, oddana = [], [], [], "", "", None, False
     for v in vrste:
         C = [(i, c) for i, c in enumerate(v) if c not in (None, "") and str(c).strip()]
         if not C: continue
@@ -128,34 +131,39 @@ def postavke(vrste):
             if not t: continue
             if st:
                 if glava and len(" ".join(glava)) < 90: poglavje = " ".join(glava)
-                glava, gst, zad = [t], st, None
-            elif zad is not None and out[zad][4]: out[zad][1] += " " + t      # opis se nadaljuje pod količino
+                glava, sveze, gst, zad, oddana = [t], [t], st, None, False
+            elif zad is not None: out[zad][1] += " " + t                      # opis se nadaljuje pod količino
             else:
                 if len(t) < 90 and t.upper() == t: poglavje = t
-                glava.append(t); zad = None
-            if len(glava) > 60: glava = glava[-60:]
+                sveze.append(t)
+                if not oddana: glava.append(t)                               # po prvi količini je novo besedilo opis naslednje podpostavke
+            glava, sveze = glava[-60:], sveze[-60:]
         else:
-            if st: besed, s = t, st; glava, gst = ([t] if t else []), st
-            else: besed, s = (" ".join(glava) + " " + t).strip(), gst
-            out.append([s, besed, en, ko, bool(st), poglavje]); zad = len(out) - 1
-            if not st: zad = None
-    return [(a, b, c, d, p) for a, b, c, d, _, p in out if b]
+            if st: glava, sveze, gst = ([t] if t else []), [], st; sv = t; cel = t
+            else: sv = " ".join(sveze + ([t] if t else [])).strip(); cel = sv if not oddana else (" ".join(glava) + " " + sv).strip()
+            moje = sv if oddana and not st and (len(sv) >= 150 or len(sv) >= 40 and re.search(VR, cisto(sv))) else cel
+            out.append([gst, moje, en, ko, poglavje, bool(oddana and not st and DODATEK.search(cisto(sv)[:45]) and not re.search(VR, cisto(sv)[:60]))])
+            zad = len(out) - 1 if st else None; sveze = []; oddana = True
+    return [tuple(q) for q in out if q[1]]
 
 def vrsta(t, poglavje=""):
     """avto, drsna, pozarna, industrijska, navadna ali None, če postavka niso vrata."""
     c = cisto(t); c = re.sub(r"opomba:?[^.]{0,200}\.", " ", c); m = re.search(VR, c)      # opomba poglavja ni del postavke
     if not m and not re.search(r"avtomatsk\w* drsn\w*", c): return None
     if PROC.search(c) or DRUGO.search(c[:m.start() + 60 if m else 200]): return None
-    p = NISO.sub(" ", c); r = RES.search(c)
+    senc = r"(?:sencil|zaluzi|rolet|screen|krpan|okn[oa]\b)"
+    p = re.sub(senc + r"\w*.{0,200}?pogon\w*|pogon\w*.{0,60}" + senc + r"\w*", " ", NISO.sub(" ", c)); p = "" if re.search(r"balkonsk\w* vrat", c) else p; r = RES.search(c)
     if (r and not NISO.search(r[0])) or POGON.search(p) or re.search(r"avtomatsk\w*(?: \w+){0,2} vrat", cisto(poglavje)): return "avto"
     if re.search(r"\b(?:rusenje|odstranitev|demontaza)\W*$", c) or re.search(r"izdelav\w* (?:\w+ ){0,2}(?:odprtin|preboj)", c[:80]) or re.search(r"vodnik|\bkabel|kabl", c[:m.start()]): return None
     c = re.sub(r"drsn\w* (?:nasadil|tecaj|vodil|okovj)\w*(?: za drsn\w* vrata)?", " ", c); m = re.search(VR, OB.sub(lambda q: "_" * len(q[0]), c))
     if not m: return None
     if m.start() > 220: return None                   # vrata so omenjena le mimogrede
-    return "drsna" if DRSNA.search(c) else "industrijska" if INDU.search(c[:m.end() + 40]) else "pozarna" if POZAR.search(c) else "navadna"
+    drs = DRSNA.search(c)
+    if not drs and (m.start() > 130 or re.search(r"vkljucno z vrati|sirinskih enot|razdelil|\bokno\b.{0,60}vrata$", c)): return None
+    return "drsna" if drs else "industrijska" if INDU.search(c[:m.end() + 40]) else "pozarna" if POZAR.search(c) else "navadna"
 
 def izrez(t, n=230):
-    m = re.search(r"(?i)\bvrat|avtomatsk", t); z = max(0, (m.start() if m else 0) - 90)
+    t = re.sub(r"\s+", " ", t); m = re.search(r"(?i)\bvrat|avtomatsk", t); z = max(0, (m.start() if m else 0) - 90)
     return ("…" if z else "") + t[z:z + n].strip() + ("…" if len(t) > z + n else "")
 
 def na_strani(stran, u, naslov, narocnik):
@@ -176,8 +184,8 @@ def preberi(ime, b, cas=300):
         nonlocal vrstic
         nove, vse, k = [], [], 0
         for list_, V in listi:
-            for st, t, en, ko, pog in postavke(V):
-                k += 1; vse.append((cisto(t)[:300], ko, en)); x = vrsta(t, pog)
+            for st, t, en, ko, pog, dod in postavke(V):
+                k += 1; vse.append((cisto(t)[:300], ko, en)); x = vrsta(t, pog); x = None if dod and x != "avto" else x
                 if x and (x == "avto" or en not in ("m", "m1", "tm", "h", "ur", "ure", "%")):
                     ko = ko or None
                     nove.append({"v": x, "s": st, "t": izrez(t), "k": int(ko) if ko is not None and ko == int(ko) else ko, "e": en, "f": kratko(f), "l": str(list_)[:40]})
