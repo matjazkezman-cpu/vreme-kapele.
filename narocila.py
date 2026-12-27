@@ -294,13 +294,13 @@ def main():
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0; V = 4
+    zdaj = now().isoformat(); n = 0; V = 5
     for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])):
         if q["faza"] != "razpis" or q["rok"] <= zdaj or not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
         if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
             n += 1; p = {**preglej(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
-            print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
+            print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), p.get("popisi"), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
             for z in p.get("postavke", [])[:45]: print("      ", z["v"], z["s"], z["k"], z["e"], "|", z["t"][:130], flush=True)
     ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and q["rok"] > zdaj]
     L = [q for q in L if q["stopnja"] or q.get("popis", {}).get("stanje") in ("najdeno", "drsna")]

@@ -38,7 +38,7 @@ const ics=q=>'data:text/calendar;charset=utf-8,'+encodeURIComponent(['BEGIN:VCAL
 const url=q=>q.url||'https://www.enarocanje.si/#/pregled-objav/'+q.id;
 const VV={avto:'Avtomatska',drsna:'Drsna',industrijska:'Dvižna ali garažna',pozarna:'Požarna',navadna:'Navadna'},num=x=>x==null?'':Number(x).toLocaleString('sl-SI',{maximumFractionDigits:2});
 // vsota je v kosih; kadar popis meri drugače, pokažemo število postavk
-const vsote=p=>Object.entries(p.vsote||{}).map(([k,n])=>`<span class="${k=='avto'?'ok':''}">${VV[k]}: ${n>0?num(n):'količina ni v kosih'}</span>`).join('');
+const vsote=p=>Object.entries(p.vsote||{}).map(([k,n])=>`<span class="${k=='avto'?'ok':''}">${VV[k]}: ${n>0?num(n):'količina ni vpisana'}</span>`).join('');
 const post=(p,vse)=>{const L=p.postavke||[],g=x=>x.v=='avto'||x.v=='drsna',A=L.filter(g);return(vse?[...A.slice(3),...L.filter(x=>!g(x))]:A.slice(0,3)).map(x=>`<li><b>${x.k!=null?esc(num(x.k)+' '+x.e):esc(x.e)}</b> <span>${x.s?esc(x.s)+' ':''}${esc(x.t)}${x.ei?' (tudi požarna)':''}</span>${vse?`<small>${esc([x.f,x.l].filter(Boolean).join(', '))}</small>`:''}</li>`).join('')};
 const pop=(p,a,f)=>{const v=vsote(p),l=post(p),o=p.omembe||(p.primeri||[]).map(x=>x[1]);if(!v&&!f)return'';return`<div class="pop"><b>${v?'Vrata v popisu del':a?'V dokumentaciji so avtomatska vrata':'V dokumentaciji so drsna vrata'}</b>${v?`<div class="t">${v}</div>`:''}${l?`<ul>${l}</ul>`:o.slice(0,2).map(x=>`<q>${esc(x)}</q>`).join('')}${f&&!a?'<small>Pri drsnih vratih ni jasno, ali so avtomatska.</small>':''}</div>`};
 const card=q=>{const d=q.rok&&q.faza=='razpis'?dan(now(),q.rok):null,s=st(q),p=q.popis,a=p?.stanje=='najdeno'&&p.v,f=a||p?.stanje=='drsna',nov=seen0&&q.objava>seen0;

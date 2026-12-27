@@ -13,8 +13,8 @@ POZAR = re.compile(r"pozarn\w*|protipozarn\w*|\bei ?2? ?-?[36912]\d?0\b")
 INDU = re.compile(r"\b(?:dvizn|garazn|sekcijsk|industrijsk|hitrotekoc|rolo)\w*")
 NISO = re.compile(r"odklopnik|varovalk|zapiral|garniral|elektro ?omaric|razdeliln")          # avtomatika, ki ni pogon vrat
 PROC = re.compile(r"^.{0,25}\b(?:demont|premont|prestav|priklop|odsran|ods?tranit|odstran|rusen|rusit|slikanj|plesk|oplesk|cisc|cistil|izrez|preboj|vzidav|zazid|pozid|obdelav\w* spalet|spalet|izravnav|zascit)")
-OB = re.compile(r"\b(?:za|v|ob|okoli|okrog|pri|nad|pod|med|skozi|do|od|iz|brez|na)(?: [\w,/\-]+){0,3} vrat(?:a|i|ih|om|ami|mi)?\b")      # vrata le kot kraj ali namen
-DRUGO = re.compile(r"hladiln\w*|omar\w*|\bjask\w*|\bjaska|revizijsk\w*|dvigal\w*|\bkamin\w*|\bpec\w*\b|tus ?kabin\w*|pomivaln\w*|hidrant\w*|kabin\w* wc|sanitarn\w* (?:kabin|sten)\w*")
+OB = re.compile(r"\b(?:stevil\w*|zasteklit\w*|oznak\w*|kontrol\w* pristop\w*|sistem\w*|za|v|ob|okoli|okrog|pri|nad|pod|med|skozi|do|od|iz|brez|na)(?: [\w,/\-]+){0,3} vrat(?:a|i|ih|om|ami|mi)?\b")      # vrata le kot kraj ali namen
+DRUGO = re.compile(r"hladiln\w*|omar\w*|\bjask\w*|\bjaska|revizijsk\w*|dvigal\w*|\bkamin\w*|\bpec\w*\b|tus ?kabin\w*|pomivaln\w*|hidrant\w*|sten\w* kabin\w*|kabin\w* wc|sanitarn\w* (?:kabin|sten)\w*")
 ENOTA = re.compile(r"^(kos|kosov|kom|kpl|kompl|komplet|kompletov|par|set|m2|m²|m1|m3|m³|m|tm|kg|pavsal|pav|ur|ure|h|%|ocena)\.?$")
 KOSI = re.compile(r"^(?:ko|kp|set|par)")
 KODA = re.compile(r"^(?:[A-Z]{0,3}[./ ]?\d{1,4}(?:[./]\d{1,4}){0,5}[.)]?|[A-Z]\)|[a-z]\)|[IVX]{1,5}\.|[A-Z]{1,3}\d{0,2}[./]\d+(?:[./]\d+)*\.?)$")
@@ -135,7 +135,7 @@ def postavke(vrste):
 
 def vrsta(t, poglavje=""):
     """avto, drsna, pozarna, industrijska, navadna ali None, če postavka niso vrata."""
-    c = cisto(t); m = re.search(VR, c)
+    c = cisto(t); c = c[-350:] if re.search(r"^.{0,40}opomba", c) and len(c) > 500 else c; m = re.search(VR, c)      # uvodna opomba poglavja našteva vse vrste vrat
     if not m and not re.search(r"avtomatsk\w* drsn\w*", c): return None
     if PROC.search(c) or DRUGO.search(c[:m.start() + 60 if m else 200]): return None
     p = NISO.sub(" ", c); r = RES.search(c)
@@ -170,7 +170,8 @@ def preberi(ime, b, cas=300):
         for list_, V in listi:
             for st, t, en, ko, pog in postavke(V):
                 k += 1; vse.append((cisto(t)[:300], ko, en)); x = vrsta(t, pog)
-                if x:
+                if x and (x == "avto" or en not in ("m", "m1", "tm", "h", "ur", "ure", "%")):
+                    ko = ko or None
                     nove.append({"v": x, "s": st, "t": izrez(t), "k": int(ko) if ko is not None and ko == int(ko) else ko, "e": en, "f": kratko(f), "l": str(list_)[:40]})
                     if x == "avto" and POZAR.search(cisto(t)): nove[-1]["ei"] = 1
         if vse and sum(q in vid for q in vse) >= .8 * len(vse): return k
