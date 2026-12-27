@@ -78,20 +78,24 @@ def odpri(u, cas=20, meja=8_000_000):
         b = r.read(meja + 1)
     if len(b) > meja: raise ValueError("prevelika datoteka")
     return b
-def obrazec(i):
-    """Objava, 'osnutek' (še ni objavljena), 'ni' (ne obstaja) ali None ob napaki omrežja."""
+neznano = {}
+def obrazec(i, znova=1):
+    """Objava, 'osnutek' (preverimo pozneje), 'ni' (ne obstaja) ali None ob napaki omrežja."""
+    koda = 200
     try:
-        try: j = json.loads(odpri(API + f"obrazec/objava/obrazecGet?id={i}"))
+        try: b = odpri(API + f"obrazec/objava/obrazecGet?id={i}"); st["ok"] += 1
         except urllib.error.HTTPError as e:
-            st["napak"] += 1
-            if e.code == 429 or e.code in (403,) and "json" not in (e.headers.get("content-type") or ""): st["stop"] = 1; return None
-            j = json.loads(e.read(100000))
-        else:
-            st["ok"] += 1
+            st["napak"] += 1; koda = e.code; b = e.read(100000)
+        j = json.loads(b)
         if j.get("id"): return j
-        s = " ".join(x.get("message", "") for x in j.get("ruleViolations") or [])
-        return "osnutek" if "pravic" in s else "ni" if "spremenjeni" in s else None
-    except Exception:
+        s = " ".join(x.get("message") or "" for x in j.get("ruleViolations") or [])
+        if "spremenjeni" in s: return "ni"
+        if "pravic" not in s: neznano[f"{koda} {s[:80]}"] = neznano.get(f"{koda} {s[:80]}", 0) + 1
+        return "osnutek"
+    except Exception as e:
+        k = f"{koda} {type(e).__name__} {str(e)[:60]}"; neznano[k] = neznano.get(k, 0) + 1
+        if koda == 429: st["stop"] = 1
+        if znova and koda != 429: time.sleep(1.5); return obrazec(i, 0)
         return None
 
 def sifrant():
@@ -226,15 +230,15 @@ def pisi(ime, x):
     with open(OUT + ime, "w", encoding="utf-8") as f: json.dump(x, f, ensure_ascii=False, separators=(",", ":"))
 
 def main():
-    S = beri(OUT + "stanje.json", {}); prvic = not S.get("cas"); CAS, USPEHOV = (600, 8000) if prvic else (240, 4000); P = beri(OUT + "podatki.json", {"narocila": []})
-    if S.get("cas") and time.time() - S["cas"] < URE * 3600 and "--zdaj" not in sys.argv:
+    S = beri(OUT + "stanje.json", {}); prvic = not S.get("cas") or not S.get("do"); CAS, USPEHOV = (600, 8000) if prvic else (240, 4000); P = beri(OUT + "podatki.json", {"narocila": []})
+    if S.get("cas") and S.get("do") and time.time() - S["cas"] < URE * 3600 and "--zdaj" not in sys.argv:
         print("Naročila: naslednje branje še ni na vrsti"); return
     t0 = time.time(); C = sifrant(); st["ok"] += 1
     vrh, dno = S.get("vrh", ZACETEK), S.get("dno", ZACETEK + 1); osn = {int(k): v for k, v in S.get("osnutki", {}).items()}
     N = {str(q["id"]): q for q in P["narocila"]}; danes = str(now().date()); novih = 0
     def obdelaj(i, j):
         nonlocal novih
-        if j == "osnutek": osn.setdefault(i, danes); return
+        if j in ("osnutek", None): osn.setdefault(i, danes); return
         if isinstance(j, dict):
             osn.pop(i, None); novih += 1; q = zapis(j, C)
             if q: N[str(i)] = q
@@ -249,7 +253,7 @@ def main():
         # 1. nove objave: naprej do 60 zaporednih praznih številk, nato še na začetku naslednjih tisočic (številke znajo preskočiti)
         i, prazno, ok = vrh + 1, 0, True
         while gre(400) and ok:
-            r = skupaj(range(i, i + 20)); ok = all(j is not None for _, j in r)   # ob izpadu mreže naprej naslednjič
+            r = skupaj(range(i, i + 20)); ok = sum(j is None for _, j in r) < 7   # ob izpadu mreže naprej naslednjič
             if not ok: break
             if ima(r): vrh, prazno = max(ima(r)), 0
             else: prazno += 20
@@ -271,7 +275,7 @@ def main():
         prazno = 0
         while gre() and not S.get("konec"):
             r = skupaj(range(dno - 40, dno))
-            if any(j is None for _, j in r): break
+            if sum(j is None for _, j in r) > 13: break
             dno -= 40; prazno = 0 if ima(r) else prazno + 40
             dat = [j["objavaDejanskaDatum"][:10] for _, j in r if isinstance(j, dict) and j.get("objavaDejanskaDatum")]
             if dat: S["do"] = min(dat)
@@ -304,6 +308,7 @@ def main():
     L.sort(key=lambda q: q["objava"], reverse=True)
     pisi("podatki.json", {"cas": int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
     pisi("stanje.json", {**{k: v for k, v in S.items() if k in ("do", "konec")}, "cas": int(time.time()), "vrh": vrh, "dno": dno, "osnutki": osn, "preverjeno": prev})
+    if neznano: print("::warning::Naročila, nepričakovani odgovori:", dict(sorted(neznano.items(), key=lambda q: -q[1])[:6]))
     print(f"Naročila: prebranih {novih}, zahtev {st['ok']}, neuspešnih {st['napak']}, primernih {len(L)}, popisov {n}, vrh {vrh}, dno {dno}, do {S.get('do')}, {int(time.time() - t0)} s")
 
 if __name__ == "__main__":
