@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p _site/arso staro
           # Dosedanje meritve so na objavljeni strani. Ob napaki se raje ustavi, kot da bi jih izgubil.
-          for f in zgodovina.csv napovedi.csv padavine.csv; do
+          for f in zgodovina.csv napovedi.csv padavine.csv nevihte.csv nevihte-opazovanja.csv nevihte-napoved.csv; do
             K=$(curl -sSL --retry 3 --max-time 60 -o "staro/$f" -w '%{http_code}' "${STRAN%/}/arso/$f?t=$(date +%s)" || true)
             if [ "$K" = 404 ]; then rm -f "staro/$f"; elif [ "$K" != 200 ]; then echo "::error::Zgodovina ni dosegljiva ($K)"; exit 1; fi
           done
@@ -53,11 +53,13 @@ jobs:
           beri 15 j-cap1.xml "https://meteo.hr/upozorenja/cap_hr_tomorrow.xml" &
           beri 15 j-cap2.xml "https://meteo.hr/upozorenja/cap_hr_day_after_tomorrow.xml" &
           beri 15 j-pomorci.xml "https://prognoza.hr/pomorci.xml" &
+          beri 15 cerklje.html "$B/observ/surface/text/sl/observationAms_CERKLJE_LETAL-SCE_history.html" &
           wait
           if [ -s nova.xml ]; then mv nova.xml _site/arso/opozorila.xml; date -u +%Y-%m-%dT%H:%M:%SZ > _site/arso/cas.txt; fi
           if [ -s nove.html ]; then mv nove.html _site/arso/meritve.html; fi
           python3 zbiranje.py
           python3 jadran.py
+          python3 nevihte.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
