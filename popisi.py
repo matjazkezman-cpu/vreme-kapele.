@@ -150,6 +150,7 @@ def vrsta(t, poglavje=""):
     """avto, drsna, pozarna, industrijska, navadna ali None, če postavka niso vrata."""
     c = cisto(t); c = re.sub(r"opomba:?[^.]{0,200}\.", " ", c); m = re.search(VR, c)      # opomba poglavja ni del postavke
     if not m and not re.search(r"avtomatsk\w* drsn\w*", c): return None
+    if re.search(r"^.{0,25}\b(?:shema )?(?:rocaj|kljuk|drzal)", c): return None
     if PROC.search(c) or DRUGO.search(c[:m.start() + 60 if m else 200]): return None
     senc = r"(?:sencil|zaluzi|rolet|screen|krpan|okn[oa]\b)"
     p = re.sub(senc + r"\w*.{0,200}?pogon\w*|pogon\w*.{0,60}" + senc + r"\w*", " ", NISO.sub(" ", c)); p = "" if re.search(r"balkonsk\w* vrat", c) else p; r = RES.search(c)

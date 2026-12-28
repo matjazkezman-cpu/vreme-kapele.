@@ -340,7 +340,7 @@ def main():
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0; V = 10
+    zdaj = now().isoformat(); n = 0; V = 11
     odprt = lambda q: q["faza"] == "razpis" and q["rok"] > zdaj; kon = 0
     vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: (q["stopnja"] > 0, q["objava"]), reverse=True) if not odprt(q) and (q["stopnja"] or q["faza"] == "oddano") and q["faza"] != "napoved" and isinstance(q["id"], int)]
     for q in vrsta_:
