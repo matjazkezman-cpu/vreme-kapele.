@@ -78,10 +78,19 @@ def odprtost(mesta, seg):
             v += str(int(np.searchsorted(ME, z.min(), "right")) if len(z) else 6)
         m["f"] = v
 
+# Črta po hrbtu Italije: kar je zahodno od nje, je Tirensko morje. Skadrsko jezero prav tako ni Jadran.
+HRBET = ([39.9, 41.0, 42.0, 42.9, 43.6, 44.3, 46.0], [16.9, 15.5, 14.2, 13.4, 12.9, 11.9, 11.9])
+def jadran(c):
+    la, lo = c
+    return lo > np.interp(la, *HRBET) and not (la > 42.04 and lo > 19.2) and not (la > 42.2 and lo > 19.0)
+# Označena sidrišča pred velikimi pristanišči (FA1, 3BC Zone) so za tovorne ladje.
+LADJE = re.compile(r"(?=.*\d)[A-Z0-9]{1,4}( zone)?|.*\bzone", re.I)
+
 def sestavi(el, zalivi):
     M = []
     for e in el:
-        t, c = e.get("tags", {}), lega(e); v = c and vrsta(t)
+        t, c = e.get("tags", {}), lega(e); v = c and jadran(c) and vrsta(t)
+        if v == "s" and LADJE.fullmatch((t.get("name") or t.get("seamark:name") or "").strip()): continue
         if v: M.append({"v": v, "n": (t.get("name:sl") or t.get("name") or t.get("seamark:name") or "").strip()[:70], "c": [round(c[0], 5), round(c[1], 5)], **lastnosti(t)})
     # posamezne boje v istem zalivu postanejo eno polje
     out, boje = [m for m in M if m["v"] != "b"], sorted((m for m in M if m["v"] == "b"), key=lambda m: m["c"])
@@ -109,7 +118,7 @@ def sestavi(el, zalivi):
     for m in cist:
         if not m["n"] and Z:
             z = min(Z, key=lambda z: nm(z[1], m["c"])); d = nm(z[1], m["c"])
-            if d < .6: m["n"] = z[0][:70]
+            if d < .6: m["z"] = z[0][:70]      # ime zaliva v bližini, ne ime mesta
     return cist
 
 def main():
@@ -126,7 +135,7 @@ def main():
             if len(g) > 1: S.append(np.stack([g[:-1], g[1:]], 1))
     S = np.concatenate(S); odprtost([m for m in M if m["v"] in "bs"], S)
     st = {v: sum(m["v"] == v for m in M) for v in "bsmpg"}; print("Privezi:", len(M), st, "odsekov obale", len(S), "bojev skupaj", sum(m.get("k", 0) for m in M))
-    if len(M) < 200 or len(M) < .6 * len(star.get("mesta", [])): raise SystemExit("::error::Privezi: premalo podatkov, ostanejo zadnji")
+    if len(M) < 200 or len(M) < .5 * len(star.get("mesta", [])): raise SystemExit("::error::Privezi: premalo podatkov, ostanejo zadnji")
     M.sort(key=lambda m: m["c"]); os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump({"cas": int(time.time()), "mesta": M}, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
 if __name__ == "__main__": main()
