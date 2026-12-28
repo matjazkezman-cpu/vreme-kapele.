@@ -3,7 +3,7 @@ on:
   push:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Naročila"]
+    workflows: ["Naročila", "Privezi"]
     types: [completed]
   schedule:
     - cron: "4,24,44 * * * *"
@@ -43,7 +43,7 @@ jobs:
           done
           cp index.html manifest.json ikona.png _site/
           mkdir -p _site/jadran/podatki; cp jadran/* _site/jadran/
-          for f in cas.json cap0.xml cap1.xml cap2.xml pomorci.xml; do
+          for f in cas.json cap0.xml cap1.xml cap2.xml pomorci.xml privezi.json; do
             curl -fsSL --retry 2 --max-time 30 -o "_site/jadran/podatki/$f" "${STRAN%/}/jadran/podatki/$f?t=$(date +%s)" || rm -f "_site/jadran/podatki/$f"
           done
           # Ce vir ne odgovori, ostanejo zadnji podatki s svojim casom; aplikacija pove, kdaj niso vec svezi.
@@ -73,6 +73,8 @@ jobs:
           # Naročila bere ločeno opravilo narocila.yml; tu se objavi njegov zadnji uspešen rezultat.
           I=$(gh run list -R "$GITHUB_REPOSITORY" -w narocila.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D prenos && cp prenos/*.json _site/narocila/ || echo '::warning::Naročila: ostane zadnja objavljena različica'; fi
+          I=$(gh run list -R "$GITHUB_REPOSITORY" -w privezi.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n privezi -D prenos2 && cp prenos2/privezi.json _site/jadran/podatki/ || echo '::warning::Privezi: ostane zadnja objavljena različica'; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
