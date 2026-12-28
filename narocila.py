@@ -199,7 +199,8 @@ def preglej(q):
             for u in p["povezave"]:
                 try:
                     if re.search(r"\.(?:zip|xlsx?|xlsm|rar|7z)$", u, re.I): L = [u]
-                    else: L = popisi.na_strani(odpri(u, 40, 10_000_000).decode("utf-8", "ignore"), u, q["naslov"], q["narocnik"])
+                    else: L = popisi.na_strani(odpri(u + ("&" if "?" in u else "?") + f"t={int(time.time())}", 40, 10_000_000).decode("utf-8", "ignore"), u, q["naslov"], q["narocnik"])
+                    if not L: print("    stran naročnika brez ustreznih datotek:", u, flush=True)
                     for h in L:
                         if p["vrstic"] >= 10: break
                         r = popisi.preberi(urllib.parse.unquote(h.split("/")[-1]), odpri(h, 180, 500_000_000))
@@ -328,7 +329,7 @@ def main():
     po = {}
     for q in sorted(N.values(), key=lambda q: q["objava"]):
         k = (q["jn"] if q["jn"].startswith("JN") else q["id"], q["faza"]); s = po.get(k)
-        if s and "popis" in s and s["dok"] == q["dok"]: q.setdefault("popis", {**s["popis"], "znova": 1})      # popravek razpisa ima lahko nov popis
+        if s and "popis" in s: q.setdefault("popis", {**s["popis"], "znova": 1}); q["dok"] = q["dok"] or s["dok"]      # popravek razpisa ima lahko nov popis
         po[k] = q
     # oddaja prevzame popis svojega razpisa; druge gradnje ostanejo le, če so v popisu najdena vrata
     for (k, f), q in list(po.items()):
@@ -339,7 +340,7 @@ def main():
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
-    zdaj = now().isoformat(); n = 0; V = 9
+    zdaj = now().isoformat(); n = 0; V = 10
     odprt = lambda q: q["faza"] == "razpis" and q["rok"] > zdaj; kon = 0
     vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: (q["stopnja"] > 0, q["objava"]), reverse=True) if not odprt(q) and (q["stopnja"] or q["faza"] == "oddano") and q["faza"] != "napoved" and isinstance(q["id"], int)]
     for q in vrsta_:
@@ -351,8 +352,14 @@ def main():
                 if not q["dok"]: print("Popis", q["jn"], q["naslov"][:50], "| dokumentacije ni v prejšnjih objavah", flush=True)
         if not q["dok"] or time.time() - t0 > CAS + DOK or n >= KON + 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
-        if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
-            n += 1; p = {**preglej_vse(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
+        if star or ((p.get("stanje") == "napaka" or p.get("stanje") == "brez" and p.get("povezave")) and p.get("poskusov", 0) < 4):
+            n += 1; prej, p = p, {**preglej_vse(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}
+            # popravek je lahko brez popisa ali pa stran naročnika takrat ne odgovori: že prebranega popisa ne izgubimo
+            if prej.get("vrstic", 0) >= 10 and p.get("vrstic", 0) < 10:
+                zn = prej.get("ponovno", 0) + 1; p = {**prej, "ponovno": zn, "v": V}
+                if zn >= 4: p.pop("znova", None); p.pop("ponovno")
+                else: p["znova"] = 1
+            q["popis"] = p
             print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), p.get("popisi"), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
             for z in [z for i, z in enumerate(p.get("postavke", [])) if i < 14 or (z["k"] or 0) > 15]: print("      ", z["v"], z["s"], z["k"], z["e"], "|", z["t"][:130], flush=True)
     ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and (odprt(q) or q["faza"] == "oddano" and not q.get("popis") and q.get("iskano") != 2)]
