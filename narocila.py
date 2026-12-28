@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 OUT, TZ = "_site/narocila/", ZoneInfo("Europe/Ljubljana")
 API = "https://www.enarocanje.si/api/"
 ZACETEK = 1302057                    # zadnja znana objava ob izdelavi (24. 12. 2026)
-NAPAK, URE, NAZAJ = 850, 11, 100     # varna meja neuspešnih zahtev na branje, ure med branji, dni v preteklost
+NAPAK, URE, NAZAJ = 850, 11, 184     # varna meja neuspešnih zahtev na branje, ure med branji, dni v preteklost
 STRANI = [("Splošna bolnišnica Celje", "https://www.sb-celje.si/o-bolnišnici/javne-objave-in-javna-naročila/evidenčna-naročila/")]
 now = lambda: D.datetime.now(TZ).replace(tzinfo=None)
 
@@ -80,7 +80,7 @@ def odpri(u, cas=20, meja=8_000_000):
         b = r.read(meja + 1)
     if len(b) > meja: raise ValueError("prevelika datoteka")
     return b
-neznano, TEMPO, ZADNJA = {}, [1.0], [0.0]      # sekunde med zahtevami na portal; ob zavrnitvi upočasnimo
+neznano, NEUSP, TEMPO, ZADNJA = {}, [], [1.0], [0.0]      # sekunde med zahtevami na portal; ob zavrnitvi upočasnimo
 def pocakaj():
     d = ZADNJA[0] + TEMPO[0] - time.time()
     if d > 0: time.sleep(d)
@@ -92,7 +92,7 @@ def obrazec(i, znova=1):
         pocakaj()
         try: b = odpri(API + f"obrazec/objava/obrazecGet?id={i}"); st["ok"] += 1
         except urllib.error.HTTPError as e:
-            st["napak"] += 1; koda = e.code; g = e.headers.get("retry-after") or ""; st["cakaj"] = min(300, int(g) + 1) if g.isdigit() else 60; b = e.read(100000)
+            st["napak"] += 1; NEUSP.append(time.time()); koda = e.code; g = e.headers.get("retry-after") or ""; st["cakaj"] = min(300, int(g) + 1) if g.isdigit() else 60; b = e.read(100000)
         j = json.loads(b)
         if j.get("id"): return j
         s = " ".join(x.get("message") or "" for x in j.get("ruleViolations") or [])
@@ -257,16 +257,16 @@ def pisi(ime, x):
     with open(OUT + ime, "w", encoding="utf-8") as f: json.dump(x, f, ensure_ascii=False, separators=(",", ":"))
 
 def main():
-    S = beri(OUT + "stanje.json", {}); CAS, USPEHOV = 300 if "--kratko" in sys.argv else 2400, 4000; P = beri(OUT + "podatki.json", {"narocila": []})
+    S = beri(OUT + "stanje.json", {}); dolgo = "--dolgo" in sys.argv and not S.get("konec"); CAS, USPEHOV, DOK, KON = (14400, 20000, 5000, 400) if dolgo else (2400, 4000, 1500, 45); P = beri(OUT + "podatki.json", {"narocila": []})
     if S.get("cas") and S.get("do") and time.time() - S["cas"] < URE * 3600 and "--zdaj" not in sys.argv:
         print("Naročila: naslednje branje še ni na vrsti"); return
     t0 = time.time(); C = sifrant(); st["ok"] += 1
     vrh, dno = S.get("vrh", ZACETEK), S.get("dno", ZACETEK + 1); osn = {int(k): v for k, v in S.get("osnutki", {}).items()}
     if S.get("razred") != 2: S.pop("konec", None); dno = vrh + 1      # enkrat znova prebere že prebrane objave, da zajame še druge gradnje
-    N = {str(q["id"]): q for q in P["narocila"] + S.get("ostale", [])}; samo = "--popisi" in sys.argv; danes = str(now().date()); novih = 0
+    N = {str(q["id"]): q for q in P["narocila"] + S.get("ostale", [])}; samo = "--popisi" in sys.argv; danes = str(now().date()); nastal = danes; novih = 0
     def obdelaj(i, j):
         nonlocal novih
-        if j in ("osnutek", None): osn.setdefault(i, danes); return
+        if j in ("osnutek", None): osn.setdefault(i, nastal if j else danes); return
         if isinstance(j, dict):
             osn.pop(i, None); novih += 1; q = zapis(j, C)
             if q: N[str(i)] = q
@@ -301,7 +301,11 @@ def main():
             for k, _ in skupaj(cakajo[a:a + 20]): prev[str(k)] = int(time.time())
         # 3. starejše objave, dokler ne pridemo 100 dni nazaj; prazen pas preskočimo z razpolavljanjem
         prazno = 0
-        while gre() and not S.get("konec"):
+        def dovoljeno():                       # na portalu je dovoljenih 1000 neuspešnih zahtev v 30 minutah
+            while sum(x > time.time() - 1860 for x in NEUSP) >= NAPAK - 100 and time.time() - t0 < CAS: time.sleep(20)
+            return gre(NAPAK if not dolgo else 10**6)
+        while dovoljeno() and not S.get("konec"):
+            nastal = S.get("do") or danes      # osnutek iz starejših objav je star toliko kot objave ob njem
             r = skupaj(range(dno - 40, dno))
             if sum(j is None for _, j in r) > 13: break
             dno -= 40; prazno = 0 if ima(r) else prazno + 40
@@ -331,29 +335,33 @@ def main():
         if f != "oddano": continue
         r = po.get((k, "razpis"), {})
         if "popis" not in q and r.get("popis"): q["popis"], q["dok"] = r["popis"], r["dok"]; q.update({k: r[k] for k in ("dokPopis",) if k in r})
-        if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna"): del po[(k, f)]
+        if not q["stopnja"] and q.get("popis", {}).get("v") and q["popis"]["stanje"] not in ("najdeno", "drsna", "napaka"): del po[(k, f)]
     zaprti = {k[0] for k in po if k[1] == "oddano"}
     meja = str(now().date() - D.timedelta(days=400)); L = [q for (k, f), q in po.items() if q["objava"][:10] >= meja and not (f != "oddano" and k in zaprti) and not (f == "napoved" and (k, "razpis") in po)]
     # popisi del za odprte gradnje; bolj verjetne najprej
     zdaj = now().isoformat(); n = 0; V = 9
     odprt = lambda q: q["faza"] == "razpis" and q["rok"] > zdaj; kon = 0
-    vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: q["objava"], reverse=True) if not odprt(q) and q["faza"] != "napoved" and isinstance(q["id"], int)]
+    vrsta_ = [q for q in sorted(L, key=lambda q: (-q["stopnja"], q["rok"])) if odprt(q)] + [q for q in sorted(L, key=lambda q: (q["stopnja"] > 0, q["objava"]), reverse=True) if not odprt(q) and (q["stopnja"] or q["faza"] == "oddano") and q["faza"] != "napoved" and isinstance(q["id"], int)]
     for q in vrsta_:
-        if not odprt(q):               # končana naročila: najnovejša najprej, največ 45 na branje
+        if not odprt(q):               # končana naročila: najnovejša najprej, z omejitvijo na branje
             if q.get("popis", {}).get("v") == V and not q["popis"].get("znova") and q["popis"]["stanje"] != "napaka": continue
-            if kon >= 45 or time.time() - t0 > CAS + 1500 or st.get("stop"): continue
+            if kon >= KON or time.time() - t0 > CAS + DOK or st.get("stop"): continue
             if not q["dok"] and q.get("iskano") != 2:
                 kon += 1; q["iskano"] = 2 * najdi_dok(q)
                 if not q["dok"]: print("Popis", q["jn"], q["naslov"][:50], "| dokumentacije ni v prejšnjih objavah", flush=True)
-        if not q["dok"] or time.time() - t0 > CAS + 1500 or n >= 80 or st.get("stop"): continue
+        if not q["dok"] or time.time() - t0 > CAS + DOK or n >= KON + 80 or st.get("stop"): continue
         p = q.get("popis", {}); star = p.get("v") != V or p.get("znova")
         if star or (p.get("stanje") == "napaka" and p.get("poskusov", 0) < 4):
             n += 1; p = {**preglej_vse(q), "poskusov": (0 if star else p.get("poskusov", 0)) + 1, "v": V}; q["popis"] = p
             print("Popis", q["jn"], q["naslov"][:50], "|", p["stanje"], p.get("vsote", ""), "vrstic", p.get("vrstic"), "datotek", p.get("datotek"), p.get("zakaj", ""), p.get("popisi"), "| neprebrane", p.get("neprebrane", [])[:4], "| povezave", p.get("povezave"), "|", [z["t"][:90] for z in p.get("postavke", [])[:2]] or p.get("omembe", [])[:2], flush=True)
             for z in [z for i, z in enumerate(p.get("postavke", [])) if i < 14 or (z["k"] or 0) > 15]: print("      ", z["v"], z["s"], z["k"], z["e"], "|", z["t"][:130], flush=True)
-    ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and odprt(q)]
+    ostale = [q for q in L if not q["stopnja"] and q.get("popis", {}).get("stanje") not in ("najdeno", "drsna") and (odprt(q) or q["faza"] == "oddano" and not q.get("popis") and q.get("iskano") != 2)]
     L = [q for q in L if q["stopnja"] or q.get("popis", {}).get("stanje") in ("najdeno", "drsna")]
     L.sort(key=lambda q: q["objava"], reverse=True)
+    for q in L:                                # končanih je veliko: na telefon gre le bistveno
+        if not odprt(q) and q["faza"] != "napoved":
+            q["opis"] = q["opis"][:260]; p = q.get("popis", {})
+            if len(p.get("postavke", [])) > 12: p["postavke"] = p["postavke"][:12]
     pisi("podatki.json", {"cas": P.get("cas") if samo else int(time.time()), "od": S.get("do", ""), "polno": bool(S.get("konec")), "viri": [["Portal javnih naročil", not st.get("stop"), novih]] + ss, "narocila": L})
     pisi("stanje.json", {**{k: v for k, v in S.items() if k in ("do", "konec")}, "razred": S.get("razred") if samo else 2, "ostale": ostale, "cas": S.get("cas") if samo else int(time.time()), "vrh": vrh, "dno": dno, "osnutki": osn, "preverjeno": prev})
     if neznano: print("::warning::Naročila, nepričakovani odgovori:", dict(sorted(neznano.items(), key=lambda q: -q[1])[:6]))

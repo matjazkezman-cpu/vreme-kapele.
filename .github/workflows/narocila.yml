@@ -4,7 +4,8 @@ on:
   push:
     paths: [narocila.py, popisi.py, .github/workflows/narocila.yml]
   schedule:
-    - cron: "17 4,13 * * *"
+    - cron: "17 4 * * *"      # zjutraj kratko, da so novi razpisi hitro v aplikaciji
+    - cron: "17 13 * * *"     # popoldne dolgo, dokler ni prebranih 6 mesecev
 permissions:
   contents: read
   actions: read
@@ -14,7 +15,7 @@ concurrency:
 jobs:
   branje:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - name: Branje portala javnih naročil
@@ -27,7 +28,7 @@ jobs:
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D _site/narocila; fi
           python3 -m pip install -q --break-system-packages openpyxl xlrd
           which pdftotext >/dev/null || sudo apt-get install -y -qq poppler-utils >/dev/null
-          python3 narocila.py --zdaj ${{ github.event_name == 'push' && '--popisi' || '' }}
+          python3 narocila.py --zdaj ${{ github.event_name == 'push' && '--popisi' || github.event.schedule == '17 13 * * *' && '--dolgo' || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: narocila
