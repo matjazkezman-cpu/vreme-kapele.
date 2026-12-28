@@ -7,7 +7,10 @@ from zoneinfo import ZoneInfo
 OUT, TZ, UTC = "_site/arso/", ZoneInfo("Europe/Ljubljana"), D.timezone.utc
 KRAJI = {"kapele": (45.9313, 15.6786), "pula": (44.896, 13.932), "reka": (45.217, 14.570), "zadar": (44.108, 15.347),
          "split": (43.539, 16.298), "dubrovnik": (42.563, 18.270)}
-KROG, UR = 30, 14     # km do postaje z opazovalcem; toliko različnih ur mora biti opazovanih, da dan šteje
+KROG, UR, POPOLDNE = 30, 10, 5     # km do postaje z opazovalcem; dan brez groma šteje, če je opazovanih vsaj toliko ur, od tega toliko med 12. in 21. uro
+def steje(ure):
+    """Slišan grom je dokaz sam zase; da neviht ni bilo, vemo šele, ko je opazovanega dovolj dneva."""
+    return bool(ure) and (max(ure.values()) == 1 or len(ure) >= UR and sum(12 <= int(h) <= 21 for h in ure) >= POPOLDNE)
 GROM = re.compile(r"grmlj|nevrijeme", re.I)
 now = D.datetime.now(UTC)
 
@@ -122,9 +125,9 @@ def main():
                 if r:
                     fc[r[0], r[1]] = r
     par = {tuple(r[:2]): r for r in read("nevihte.csv", H3)}
-    for (k, dan), r in fc.items():         # dan šteje šele, ko je mimo in je dovolj ur opazovanih
+    for (k, dan), r in fc.items():         # dan šteje šele, ko je mimo in je grmelo ali je dovolj ur opazovanih
         ure = {h: g for (a, b, h), g in ob.items() if a == k and b == dan}
-        if dan < str(danes) and len(ure) >= UR:
+        if dan < str(danes) and steje(ure):
             par[k, dan] = [k, dan, r[2], max(ure.values()), len(ure)]
     write("nevihte-opazovanja.csv", H1, [[*k, ob[k]] for k in sorted(ob)])
     write("nevihte-napoved.csv", H2, [fc[k] for k in sorted(fc)])
