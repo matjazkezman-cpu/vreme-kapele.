@@ -40,6 +40,27 @@ def arso_postaje():
             out.append([kod, key((cas + D.timedelta(minutes=30)).replace(minute=0)), str(float(r[2])), str(odmik)])
     return out
 
+def cerklje48():
+    """Polne ure zadnjih 48 ur v Cerkljah: zapolnijo meritve, ki jih je zamudila redka osvežitev."""
+    t, out = open("cerklje.html", encoding="utf-8").read(), []
+    for r in re.findall(r"<tr.*?</tr>", t, re.S | re.I):
+        c = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip() for x in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S | re.I)]
+        i = next((i for i, x in enumerate(c) if re.search(r"\d+\.\d+\.\d{4}\s+\d+:00\s*CES?T", x)), None)
+        if i is None:
+            continue
+        m = re.search(r"(\d+)\.(\d+)\.(\d{4})\s+(\d+):00\s*(CES?T)", c[i])
+        v = [float(q[0]) for q in (re.match(r"-?\d+(?:\.\d+)?", x) for x in c[i + 1:]) if q]     # temperatura, vlaga, veter ...
+        if len(v) < 2 or not -35 < v[0] < 45 or not 5 <= v[1] <= 100:
+            continue
+        d, mo, y, h = map(int, m.groups()[:4])
+        out.append(["cerklje", key(D.datetime(y, mo, d, h, tzinfo=D.timezone(D.timedelta(hours=2 if m[5] == "CEST" else 1)))), str(v[0]), "0"])
+    # Če se tabela spremeni, se številke ne ujemajo več s sprotnimi meritvami: takrat je ne uporabi
+    raz = sorted(abs(float(r[2]) - float(hist[r[0], r[1]][2])) for r in out if (r[0], r[1]) in hist)
+    if not out or raz and raz[len(raz) // 2] > 1.5:
+        raise ValueError(f"tabela 48 ur ni uporabna ({len(out)} vrstic)")
+    print("Cerklje 48 ur:", len(out), "polnih ur, zadnja", out[0][1:3], "razlika", raz[len(raz) // 2] if raz else "-")
+    return out
+
 def dez():
     x = X.parse("dhmz_oborina.xml").getroot()
     d = D.datetime.strptime(x.findtext(".//datum").strip().rstrip("."), "%d.%m.%Y").replace(hour=6, tzinfo=UTC)
@@ -76,7 +97,7 @@ def poskusi(kaj, fn):
 
 H1, H2 = ["postaja", "cas_utc", "temperatura", "odmik_min"], ["vir", "dni_vnaprej", "cas_utc", "temperatura"]
 hist = {(r[0], r[1]): r for r in read("zgodovina.csv", H1) if r[1] >= old}
-for r in (poskusi("Meritve ARSO", arso_postaje) or []) + [poskusi("Meritev Krapina", krapina)]:
+for r in (poskusi("Meritve ARSO", arso_postaje) or []) + (poskusi("Cerklje 48 ur", cerklje48) or []) + [poskusi("Meritev Krapina", krapina)]:
     if r and ((r[0], r[1]) not in hist or int(r[3]) <= int(hist[r[0], r[1]][3])):
         hist[r[0], r[1]] = r
 write("zgodovina.csv", H1, [hist[k] for k in sorted(hist)])
