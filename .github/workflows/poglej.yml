@@ -10,3 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 poglej.py --izpis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vzorec
+          path: _site/narocila/zasebni.json

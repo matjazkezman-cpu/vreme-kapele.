@@ -3,7 +3,7 @@ ter predhodni okoljski postopki (gov.si), kjer je naveden investitor. Fizičnih 
 import datetime as D, html, json, os, re, sys, time, unicodedata, urllib.parse as P, urllib.request as U
 OUT, PIS = "_site/narocila/zasebni.json", "https://pis.eprostor.gov.si/pis-ua-jv"
 OKO = "https://www.gov.si/podrocja/okolje-in-prostor/okolje/okoljske-presoje/predhodni-postopek/"
-NAZAJ, STRAN, PODROBNO, PREMOR = 365, 100, 0, 1
+NAZAJ, STRAN, PODROBNO, PREMOR = 365, 100, 150, 1.5
 now = D.datetime.now(D.timezone.utc)
 MEJA = (now - D.timedelta(days=NAZAJ)).strftime("%Y-%m-%d")
 cl = lambda s: re.sub(r"\s+", " ", unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode()).strip().lower()
@@ -27,7 +27,7 @@ VRSTE = [("trgovina", 3, r"trgovsk|trgovin|nakupoval|supermarket|hipermarket|\bl
          ("industrija", 1, r"skladisc|logisti|proizvodn|industrijsk|\bhal[aeo]\b")]
 VEN = re.compile(r"nezahtevn|enostaven|(?<!vec)(?<!poslovno )(?<!poslovno-)stanovanjsk\w* (?:his|stavb|objekt)|enostanovanjsk|kmetij|krm[aeo]\b|pridelk|\bsen[oa]\b|silos|hlev|drv|sekanc|gozdarsk|vinograd|zidanic|\blop[ae]\b|"
                  r"vodovod|kanalizac|cistiln|plinovod|elektro|kablovod|daljnovod|transformator|\btp\b|\bmost\b|\bcest[aei]\b|kolesarsk|plocnik|krozisc|oporn\w* zid|soncn\w* elektrarn|fotovolt|bazn\w* postaj|vrtin|"
-                 r"odstranit|rusit|legaliz|masazn|veterinar|garaz\w* za|domnev\w* (?:o )?izdan|stopnisc|\blov\w* dom|cebeln|ograj")
+                 r"odstranit|rusit|legaliz|masazn|veterinar|garaz\w* za|domnev\w* (?:o )?izdan|stopnisc|\blov\w* dom|cebeln|ograj|potok|sanacij\w* obal|kotlovnic|biomas|za zival|sotor|delavski dom|pumptrack|\w* v (?:tri |dva |vec )?(?:apartma|vecstanovanj|pisarn)|stanovanjsk\w* namembnost\w* pros")
 JAVNO = re.compile(r"obcin|\bsol[aeo]\b|solsk|\bos\b|gimnazij|vrtec|vrtc|zdravstven\w* dom|\bzd\b|bolnis|\bukc\b|\bub\b|univerz|fakultet|gasil|knjiznic|dijask|ministrstv|policij|vojas|sodisc|javn|kulturn\w* dom|zapor|univerzitetn")
 OSEBA = re.compile(r"\b(?:investitor\w*|lastnik\w*|vlagatelj\w*|za)\s*:?\s+[A-ZČŠŽ][a-zčšžćđ]+\s+[A-ZČŠŽ][a-zčšžćđ]+(?:ič|ić|ec|ar|ak|ik|nik|šek|man|er)\b")
 FAZE = {2: "dovoljenje", 3: "zgrajeno", 6: "gradnja"}
@@ -41,6 +41,8 @@ def jedro(t):
     t = re.sub(r"\s+", " ", re.sub(r"\((?:staro )?[^)]*(?:UE\d+|ZGO)[^)]*\)", " ", t or "")).strip(" -–:.,\"")
     u = (r"^(?:U\s+-|UD\s*[-–:]|GD\s*[-–:]|(?:zahteva|vloga|izdaja|prijava)\s+(?:za\s+)?(?:izdajo?\s+|spremembo\s+|sprememb[eo]\s+)?(?:delnega\s+)?(?:UD|GD|(?:uporabn|gradben)\w*\s+dovoljenj\w*)?|"
          r"(?:začetka|začetek|pričetka|pričetek)\s+(?:gradnje|del)|(?:delno\s+)?(?:uporabn|gradben)\w*\s+dovoljenj\w*|(?:brez|s)\s+tehničn\w+\s+pregled\w*|(?:za\s+)?(?:projekt|objekt|gradnjo|novogradnjo)\s+(?=[\"»])|za\s)[\s\-–:.,]*")
+    t = re.sub(r"\s*\.? ?\bGP ?\d+.*$|(?<=[a-zčšž])[Dd]ne \d.*$|\bDne \d+\. ?\d+\. ?\d{4}.*$|\s*-\s*domneva\b.*$", "", t, flags=0)
+    u = u.replace("^(?:", r"^(?:(?:sprememb[aeo]|podaljšanje|dopolnitev)(?: in dopolnitev)? (?:gradbenega|uporabnega) dovoljenja(?: za)?|domneva\b|gradnj[ao] novega objekta|(?:G|O|NG|UE)\s+-\s|", 1)
     for _ in range(8):
         n = re.sub(u, "", t, flags=re.I).strip(" -–:.,\"")
         if n == t or len(n) < 8: break
@@ -48,6 +50,12 @@ def jedro(t):
     t = re.sub(r"[\s\-–:.,]*(?:(?:uporabno|gradbeno) dovoljenje.*|- ?GP ?\d+.*)$", "", t, flags=re.I) or t
     if len(t) > 12 and sum(c.isupper() for c in t) > .7 * sum(c.isalpha() for c in t): t = t[0] + t[1:].lower()
     return (t[:1].upper() + t[1:])[:220]
+
+SPLOSNO = set("poslovni poslovna poslovno poslovne poslovnega prostor prostora prostori prostorov objekt objekta stavba stavbe skladisce skladisca skladiscna skladiscni skladiscno proizvodni proizvodna proizvodno industrijski industrijska trgovski trgovska trgovsko hala hale dela del sprememba spremembo namembnosti prizidek prizidava rekonstrukcija novogradnja gradnja gradnjo dozidava stanovanjski stanovanjska stanovanjsko in z s za v k iz ter obstojecega wellness ambulanta hotel gostinski lokal".split())
+def kraji(n, a):
+    """Imena krajev, ki so v zbirki z malo, dobijo veliko začetnico."""
+    for w in set(re.findall(r"[A-ZČŠŽ][a-zčšž]{3,}", f"{a.get('ue') or ''} {a.get('ko') or ''}")): n = re.sub(rf"\b{w.lower()}\b", w, n)
+    return n
 
 def datum(ms): return D.datetime.fromtimestamp(ms / 1000, D.timezone(D.timedelta(hours=1))).strftime("%Y-%m-%d") if ms else None
 
@@ -92,12 +100,12 @@ def dovoljenja(star):
     P2 = {}
     for a in akti:
         if a["d"] and a["d"] < MEJA: continue
-        n = jedro(a["t"]); b = re.findall(r"[a-z0-9]+", cl(re.split(r"\s+-\s+prostor|, faza|\bfaza\b", n, flags=re.I)[0])); k = (a["ue"], " ".join(b[:6]))
-        z = P2.setdefault(k, {"naslov": n, "akti": []}); z["akti"].append(a)
+        n = jedro(a["t"]); b = re.findall(r"[a-z0-9]+", cl(re.split(r"\s+-\s+prostor|, faza|\bfaza\b", n, flags=re.I)[0])); k = (a["ue"], " ".join(b[:6]) + (f" {a['st']}" if not set(b) - SPLOSNO else ""))
+        z = P2.setdefault(k, {"naslov": kraji(n, a), "akti": []}); z["akti"].append(a)
     out = []
     for (ue, _), z in P2.items():
-        A = sorted(z["akti"], key=lambda a: (a["d"] or "", a["id"]), reverse=True); f = [a["f"] for a in A]; z1 = A[0]
-        out.append({"id": f"Z{z1['id']}", "jn": f"Z{z1['id']}", "skupina": "zasebno", "vir": "pis", "naslov": z["naslov"], "vrsta": z1["v"], "moznost": z1["m"],
+        A = sorted(z["akti"], key=lambda a: (a["d"] or "", a["id"]), reverse=True); f = [a["f"] for a in A]; z1 = A[0]; i = f"Z{min(a['id'] for a in A)}"
+        out.append({"id": i, "jn": i, "skupina": "zasebno", "vir": "pis", "naslov": z["naslov"], "vrsta": z1["v"], "moznost": z1["m"],
                     "faza": "zgrajeno" if "zgrajeno" in f else "gradnja" if "gradnja" in f else "dovoljenje", "objava": z1["d"] or "", "kraj": ", ".join(dict.fromkeys(x for x in (z1.get("ko"), ue) if x)),
                     "akti": [{k: a.get(k) for k in ("id", "f", "d", "p", "ko", "st")} for a in A[:8]], "url": f"{PIS}/upravni-akt.html?id={z1['id']}"})
     return out
