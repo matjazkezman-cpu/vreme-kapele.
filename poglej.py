@@ -8,11 +8,10 @@ B='https://pis.eprostor.gov.si'
 print('ROBOTS',repr(g(B+'/robots.txt')[:600]))
 h=g(B+'/pis-ua-jv/seznam.html?lang=sl');print('STRAN',len(h))
 js=re.findall(r'<script[^>]+src="([^"]+)"',h);print('JS',js)
-S=[('inline',x) for x in re.findall(r'<script[^>]*>(.*?)</script>',h,re.S) if len(x)>40]
-for u in js:
-    if any(k in u for k in('jquery','bootstrap','popper')):continue
-    S.append((u,g(U.urljoin(B+'/pis-ua-jv/seznam.html',u) if hasattr(U,'urljoin') else P.urljoin(B+'/pis-ua-jv/seznam.html',u))))
+print('JS2',[u for u in js if 'webjars' not in u])
+S=[('inline',x) for x in re.findall(r'<script[^>]*>(.*?)</script>',h,re.S) if len(x)>40]+[(u,g(P.urljoin(B+'/pis-ua-jv/seznam.html',u))) for u in js if 'webjars' not in u and 'maxcdn' not in u and 'locale' not in u]
 for n,x in S:
-    for m in re.finditer(r'(ajax|\$\.post|\$\.get|fetch\(|url\s*:|\.json|/api/|/rest/)',x):
-        s=x[max(0,m.start()-150):m.end()+350].replace('\n',' ')
-        if len(x)<200000:print('KODA',n[-40:],re.sub(r'\s+',' ',s))
+    print('DOL',n[-40:],len(x))
+    for m in re.finditer(r'(\$\.ajax|getJSON|\$\.post|\$\.get\(|url:)',x):
+        t=re.sub(r'\s+',' ',x[max(0,m.start()-120):m.end()+380])
+        if 'gisview' not in t: print('KODA',n[-25:],t)
