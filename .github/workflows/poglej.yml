@@ -6,9 +6,7 @@ permissions: {contents: read}
 jobs:
   a:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - run: |
-          curl -fsS --max-time 30 -o c.html "https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_CERKLJE_LETAL-SCE_history.html"
-          python3 -c "
-          import re;t=open('c.html',encoding='utf-8').read();r=re.findall(r'<tr.*?</tr>',t,re.S|re.I);print(len(t),len(r))
-          for x in r[:5]+r[-1:]: print('ROW',repr(x[:1500]))"
+      - uses: actions/checkout@v4
+      - run: python3 poglej.py
