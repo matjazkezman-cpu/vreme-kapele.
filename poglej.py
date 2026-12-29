@@ -41,7 +41,7 @@ def jedro(t):
     t = re.sub(r"\s+", " ", re.sub(r"\((?:staro )?[^)]*(?:UE\d+|ZGO)[^)]*\)", " ", t or "")).strip(" -–:.,\"")
     u = (r"^(?:U\s+-|UD\s*[-–:]|GD\s*[-–:]|(?:zahteva|vloga|izdaja|prijava)\s+(?:za\s+)?(?:izdajo?\s+|spremembo\s+|sprememb[eo]\s+)?(?:delnega\s+)?(?:UD|GD|(?:uporabn|gradben)\w*\s+dovoljenj\w*)?|"
          r"(?:začetka|začetek|pričetka|pričetek)\s+(?:gradnje|del)|(?:delno\s+)?(?:uporabn|gradben)\w*\s+dovoljenj\w*|(?:brez|s)\s+tehničn\w+\s+pregled\w*|(?:za\s+)?(?:projekt|objekt|gradnjo|novogradnjo)\s+(?=[\"»])|za\s)[\s\-–:.,]*")
-    t = re.sub(r"\s*\.? ?\bGP ?\d+.*$|(?<=[a-zčšž])[Dd]ne \d.*$|\bDne \d+\. ?\d+\. ?\d{4}.*$|\s*-\s*domneva\b.*$", "", t, flags=0)
+    t = re.sub(r"\s*\.? ?\bGP ?\d+.*$|(?<=[a-zčšžA-ZČŠŽ])[Dd]ne \d.*$|\bDne \d+\. ?\d+\. ?\d{4}.*$|\s*-\s*domneva\b.*$", "", t, flags=0)
     u = u.replace("^(?:", r"^(?:(?:sprememb[aeo]|podaljšanje|dopolnitev)(?: in dopolnitev)? (?:gradbenega|uporabnega) dovoljenja(?: za)?|domneva\b|gradnj[ao] novega objekta|(?:G|O|NG|UE)\s+-\s|", 1)
     for _ in range(8):
         n = re.sub(u, "", t, flags=re.I).strip(" -–:.,\"")
