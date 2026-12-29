@@ -6,7 +6,8 @@ on:
     workflows: ["Naročila", "Privezi"]
     types: [completed]
   schedule:
-    - cron: "4,24,44 * * * *"
+    # GitHub zagone zamika in izpušča, zato pogosteje; en zagon traja pol minute
+    - cron: "3,13,23,33,43,53 * * * *"
 permissions:
   contents: read
   actions: read
@@ -41,7 +42,7 @@ jobs:
             K=$(curl -sSL --retry 3 --max-time 60 -o "_site/narocila/$f" -w '%{http_code}' "${STRAN%/}/narocila/$f?t=$(date +%s)" || true)
             if [ "$K" = 404 ]; then rm -f "_site/narocila/$f"; elif [ "$K" != 200 ]; then echo "::error::Shranjena naročila niso dosegljiva ($K)"; exit 1; fi
           done
-          cp index.html manifest.json ikona.png _site/
+          cp index.html manifest.json ikona.png sw.js _site/
           mkdir -p _site/jadran/podatki; cp jadran/* _site/jadran/
           for f in cas.json cap0.xml cap1.xml cap2.xml pomorci.xml privezi.json; do
             curl -fsSL --retry 2 --max-time 30 -o "_site/jadran/podatki/$f" "${STRAN%/}/jadran/podatki/$f?t=$(date +%s)" || rm -f "_site/jadran/podatki/$f"
