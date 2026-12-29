@@ -1,0 +1,33 @@
+name: Zasebni
+# Zasebne gradnje iz javne zbirke dovoljenj in okoljskih postopkov, enkrat na dan.
+on:
+  schedule:
+    - cron: "9 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [zasebni.py]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zasebni
+  cancel-in-progress: false
+jobs:
+  beri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/narocila
+          I=$(gh run list -R "$GITHUB_REPOSITORY" -w zasebni.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n zasebni -D _site/narocila || true; fi
+          python3 zasebni.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zasebni
+          path: _site/narocila/zasebni.json
+          retention-days: 60

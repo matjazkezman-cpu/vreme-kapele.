@@ -3,7 +3,7 @@ on:
   push:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Naročila", "Privezi"]
+    workflows: ["Naročila", "Privezi", "Zasebni"]
     types: [completed]
   schedule:
     # GitHub zagone zamika in izpušča, zato pogosteje; en zagon traja pol minute
@@ -38,7 +38,7 @@ jobs:
             if [ "$K" = 404 ]; then rm -f "staro/$f"; elif [ "$K" != 200 ]; then echo "::error::Zgodovina ni dosegljiva ($K)"; exit 1; fi
           done
           mkdir -p _site/narocila; cp narocila/* _site/narocila/
-          for f in podatki.json stanje.json; do
+          for f in podatki.json stanje.json zasebni.json; do
             K=$(curl -sSL --retry 3 --max-time 60 -o "_site/narocila/$f" -w '%{http_code}' "${STRAN%/}/narocila/$f?t=$(date +%s)" || true)
             if [ "$K" = 404 ]; then rm -f "_site/narocila/$f"; elif [ "$K" != 200 ]; then echo "::error::Shranjena naročila niso dosegljiva ($K)"; exit 1; fi
           done
@@ -76,6 +76,8 @@ jobs:
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n narocila -D prenos && cp prenos/*.json _site/narocila/ || echo '::warning::Naročila: ostane zadnja objavljena različica'; fi
           I=$(gh run list -R "$GITHUB_REPOSITORY" -w privezi.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
           if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n privezi -D prenos2 && cp prenos2/privezi.json _site/jadran/podatki/ || echo '::warning::Privezi: ostane zadnja objavljena različica'; fi
+          I=$(gh run list -R "$GITHUB_REPOSITORY" -w zasebni.yml -s success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          if [ -n "$I" ]; then gh run download "$I" -R "$GITHUB_REPOSITORY" -n zasebni -D prenos3 && cp prenos3/zasebni.json _site/narocila/ || echo '::warning::Zasebni: ostane zadnja objavljena različica'; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
