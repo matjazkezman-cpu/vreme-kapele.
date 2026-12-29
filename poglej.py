@@ -3,7 +3,7 @@ ter predhodni okoljski postopki (gov.si), kjer je naveden investitor. Fizičnih 
 import datetime as D, html, json, os, re, sys, time, unicodedata, urllib.parse as P, urllib.request as U
 OUT, PIS = "_site/narocila/zasebni.json", "https://pis.eprostor.gov.si/pis-ua-jv"
 OKO = "https://www.gov.si/podrocja/okolje-in-prostor/okolje/okoljske-presoje/predhodni-postopek/"
-NAZAJ, STRAN, PODROBNO, PREMOR = 365, 100, 150, 1.5
+NAZAJ, STRAN, PODROBNO, PREMOR = 365, 100, 0, 1
 now = D.datetime.now(D.timezone.utc)
 MEJA = (now - D.timedelta(days=NAZAJ)).strftime("%Y-%m-%d")
 cl = lambda s: re.sub(r"\s+", " ", unicodedata.normalize("NFD", s or "").encode("ascii", "ignore").decode()).strip().lower()
