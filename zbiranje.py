@@ -44,16 +44,9 @@ def cerklje48():
     """Polne ure zadnjih 48 ur v Cerkljah: zapolnijo meritve, ki jih je zamudila redka osvežitev."""
     t, out = open("cerklje.html", encoding="utf-8").read(), []
     for r in re.findall(r"<tr.*?</tr>", t, re.S | re.I):
-        c = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip() for x in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", r, re.S | re.I)]
-        i = next((i for i, x in enumerate(c) if re.search(r"\d+\.\d+\.\d{4}\s+\d+:00\s*CES?T", x)), None)
-        if i is None:
-            continue
-        m = re.search(r"(\d+)\.(\d+)\.(\d{4})\s+(\d+):00\s*(CES?T)", c[i])
-        v = [float(q[0]) for q in (re.match(r"-?\d+(?:\.\d+)?", x) for x in c[i + 1:]) if q]     # temperatura, vlaga, veter ...
-        if len(v) < 2 or not -35 < v[0] < 45 or not 5 <= v[1] <= 100:
-            continue
-        d, mo, y, h = map(int, m.groups()[:4])
-        out.append(["cerklje", key(D.datetime(y, mo, d, h, tzinfo=D.timezone(D.timedelta(hours=2 if m[5] == "CEST" else 1)))), str(v[0]), "0"])
+        c = {k: v.strip() for k, v in re.findall(r'id="(valid_UTC|t|rh)">([^<]*)</td>', r)}
+        if re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:00", c.get("valid_UTC", "")) and re.fullmatch(r"-?\d+(\.\d+)?", c.get("t", "")):
+            out.append(["cerklje", c["valid_UTC"].replace(" ", "T"), str(float(c["t"])), "0"])
     # Če se tabela spremeni, se številke ne ujemajo več s sprotnimi meritvami: takrat je ne uporabi
     raz = sorted(abs(float(r[2]) - float(hist[r[0], r[1]][2])) for r in out if (r[0], r[1]) in hist)
     if not out or raz and raz[len(raz) // 2] > 1.5:
