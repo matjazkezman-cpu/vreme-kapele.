@@ -5,10 +5,16 @@ def g(u):
         r=o.open(U.Request(u,headers=H),timeout=90);return r.read().decode('utf8','replace')
     except Exception as e:return 'NAPAKA %r'%e
 B='https://pis.eprostor.gov.si/pis-ua-jv'
-g(B+'/seznam.html?lang=sl');js=g(B+'/dist/app-script.min.js')
-print('PAR',re.sub(r'\s+',' ',js[js.find('ajax_search_all')-900:js.find('ajax_search_all')+20]))
-print('PAR2',re.sub(r'\s+',' ',js[js.find('ajax_search.json')-1500:js.find('ajax_search.json')+20]))
-print('URL',[js[m.start()-10:m.start()+160] for m in re.finditer(r'\.URL\s*=',js)][:3])
-k=re.search(r'(\w+):\$\("#broadSearchTermInput"\)',js);k=k and k[1];print('KLJUC',k)
-for ob in('id','idUa','ID'):
-    r=g(B+'/ua/ajax_search_all.json?'+P.urlencode({k:'trgovski','limit':200,'orderBy':ob,'reverseSorting':'true','offset':0,'pageSize':50,'advancedSearch':'false'}));print('ODG',ob,len(r),r[:1500]);time.sleep(2)
+import datetime as D
+g(B+'/seznam.html?lang=sl')
+def isci(t,n=100,off=0):return json.loads(g(B+'/ua/ajax_search_all.json?'+P.urlencode({'term':t,'limit':1000,'orderBy':'id','reverseSorting':'true','offset':off,'pageSize':n,'advancedSearch':'false'})))
+V={}
+for t in ['trgovsk','trgovin','nakupoval','hotel','poslovn','lidl','hofer','spar','mercator','eurospin','supernova','skladišč','logisti','bencinsk','proizvodn','salon','garažna hiša','klinik','ambulant','dom starej','oskrbovan','restavracij','banka','lekarn','terme','fitnes','industrijsk','večstanovanjsk']:
+    try:j=isci(t)
+    except Exception as e:print('TER',t,'NAP',e);continue
+    L=j['list'];a=[x for x in L if '/2026' in (x['stevilkaZadeve'] or '')];print('TER',t,j['totalNumber'],'prvih',len(L),'od tega 2026:',len(a),'zadnji id',L[-1]['id'] if L else '')
+    for x in L[:3]:print('   PR',x['id'],x['upravniPostopek'][:2],x['upravniOrgan'][:22],'|',x['naziv'][:110])
+    time.sleep(1.5)
+print('ALL',g(B+'/ua/ajax_search.json?'+P.urlencode({'orderBy':'id','reverseSorting':'true','offset':0,'pageSize':3,'advancedSearch':'true'}))[:700])
+for i in(413553,407350,412515):
+    h=g(B+f'/upravni-akt.html?id={i}');x=re.sub(r'<(script|style).*?</\1>',' ',h,flags=re.S);x=re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',x));k=x.find('Osnovni podatki');print('AKT',i,x[k:k+1500]);print('POV',g(B+f'/ua/povezani_akti.json?id={i}')[:900]);print('PARC',g(B+f'/ua/parcele.json?id={i}')[:400]);time.sleep(1.5)
