@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="sl"><head><meta charset="utf-8">
 <title>Vreme Kapele</title>
-<meta name="claude:search" content="Vremenska aplikacija v slovenščini za vas Kapele pri Brežicah s petimi zavihki: Danes, 20 dni, Radar, Nebo in Več. Prikazuje trenutno stanje, opozorila ARSO, padavine po 15 minut, graf za 24 ur, napoved za 20 dni, zemljevide, zvezdno nebo, podatke za vrt ter oceno točnosti več kot 20 virov.">
+<meta name="claude:search" content="Vremenska aplikacija v slovenščini za vas Kapele pri Brežicah s šestimi zavihki: Danes, 20 dni, Kmetija, Radar, Nebo in Več. Prikazuje trenutno stanje, opozorila ARSO, padavine po 15 minut, graf za 24 ur, napoved za 20 dni, zemljevide, zvezdno nebo, primerne ure za kmečka opravila ter oceno točnosti več kot 20 virov.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikona.png"><meta name="theme-color" content="#e4f0f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0b1521" media="(prefers-color-scheme:dark)">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;600;700&display=swap">
@@ -26,9 +26,10 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* zavihki */
 #tabs{position:sticky;top:0;z-index:5;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:linear-gradient(var(--bg) 75%,transparent)}
-#tabs div{max-width:616px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:5px;box-shadow:0 6px 18px #1c3a5524}
+#tabs div{max-width:616px;margin:auto;display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:5px;box-shadow:0 6px 18px #1c3a5524}
 #tabs button{border:0;background:none;padding:7px 0 5px;border-radius:17px;font-size:14px;display:grid;justify-items:center;gap:2px}
 #tabs button[aria-selected=true]{background:var(--acc);color:#0c2236}
+@media (max-width:420px){#tabs button{font-size:12.5px}}@media (max-width:350px){#tabs button{font-size:11px}}
 #tabs svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:6px 8px}.head b{display:block;font-size:19px;line-height:1.2}
 #status{color:var(--soft);font-size:14px;padding-bottom:10px}
@@ -51,6 +52,12 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 .more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin:0}.more .all{grid-column:1/-1}
 .garden{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:16px 20px;margin:0}.garden dd{font-size:20px;line-height:1.25}
 #spark{width:100%;height:auto;margin:8px 0}#spark text{font:13px Figtree,system-ui,sans-serif;fill:var(--soft)}
+/* kmetija */
+#kdni{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}#kdni button{padding:0 4px}#kdni button[aria-pressed=true]{background:var(--teal);color:var(--card);border-color:var(--teal)}
+.kop{padding:12px 0;border-top:1px solid var(--line)}.kop:first-child{border:0}.kop b{display:block}.kop p{font-size:15px}
+.ktr{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:8px 0 2px}.ktr i{height:20px;border-radius:4px;background:var(--line)}.ktr .k1,.kl .k1{background:#2f9e5b}.ktr .k2,.kl .k2{background:#f2b632}.ktr .k3,.kl .k3{background:#c8372d}.ktr small{grid-column:span 3;font-size:12px;color:var(--soft)}.ktr small:last-child{grid-column:span 1}
+.kl{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}.kl i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px}
+#kpoz{border:2px solid #e08a1e}.vt td b{font-weight:600}
 /* dnevi */
 #days{list-style:none;margin:0;padding:0}#days summary{display:grid;cursor:pointer;grid-template-columns:86px 38px minmax(0,1fr);gap:10px;align-items:center;padding:12px 0;list-style:none}#days summary::-webkit-details-marker{display:none}#days li+li{border-top:1px solid var(--line)}#days b,#days small{display:block}#days small{font-size:13px;color:var(--soft)}#days svg{width:36px;height:36px}#days .more{padding:4px 0 18px}
 .range{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;gap:6px;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}.range span:last-child{text-align:right}.track{height:8px;border-radius:4px;background:var(--line);position:relative}.track i{position:absolute;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,var(--cold),var(--warm))}
@@ -70,6 +77,7 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 <nav id="tabs" aria-label="Glavni meni"><div role="tablist">
 <button type="button" role="tab" id="t-danes" aria-controls="danes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>Danes</button>
 <button type="button" role="tab" id="t-dni" aria-controls="dni"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3M14 14h2M8 17h2"/></svg>20 dni</button>
+<button type="button" role="tab" id="t-kmet" aria-controls="kmet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-4 0-6-2-6-6 4 0 6 2 6 6ZM12 10c0-4 2-6 6-6 0 4-2 6-6 6ZM5 21h14"/></svg>Kmetija</button>
 <button type="button" role="tab" id="t-radar" aria-controls="radar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9a9 9 0 1 1-5-5.500M16 11a4.500 4.500 0 1 1-3-3.500M12 12l7-7"/></svg>Radar</button>
 <button type="button" role="tab" id="t-nebo" aria-controls="nebo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 11A8 8 0 0 1 11 3ZM18 3v6M15 6h6"/></svg>Nebo</button>
 <button type="button" role="tab" id="t-vec" aria-controls="vec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Več</button>
@@ -101,11 +109,20 @@ dt{font-size:14px;color:var(--soft)}dd{margin:0;font-weight:600}
 <section class="card" id="hourly" hidden><h2 id="hoursh">Naslednjih 24 ur</h2><div id="hours" tabindex="0" role="region" aria-label="Napoved po urah"><div id="hgrid"></div></div></section>
 <details class="card" id="actbox"><summary>Najboljši čas za aktivnosti</summary><div><dl class="acts" id="acts"></dl></div></details>
 <details class="card"><summary>Podrobnosti vremena</summary><div><dl class="more" id="det"></dl></div></details>
-<details class="card" id="gardens"><summary>Vrt in vinograd</summary><div><dl class="garden" id="garden"></dl></div></details>
 <details class="card" id="verbox" hidden><summary id="verh"></summary><div id="ver"></div></details>
 <details class="card" id="nearbox"><summary>Meritve v okolici</summary><div id="near"></div></details>
 </div>
 <div id="dni" role="tabpanel" aria-labelledby="t-dni" hidden><section class="card"><h2>Napoved za 20 dni</h2><p class="note">Dotaknite se dneva za sonce, veter in primerjavo virov.</p><ul id="days"></ul></section></div>
+<div id="kmet" role="tabpanel" aria-labelledby="t-kmet" hidden>
+<section class="card" id="kni"><p>Podatki za kmetijo trenutno niso dosegljivi. Za nove potrebujete povezavo.</p></section>
+<div id="kvse" hidden>
+<section class="card" id="kpoz" hidden><h2 id="kpozh"></h2><p id="kpozt"></p></section>
+<section class="card"><h2>Kaj lahko delam?</h2><div id="kdni" role="group" aria-label="Dan"></div><div id="kop"></div><p class="note kl"><span><i class="k1"></i>primerno</span><span><i class="k2"></i>pogojno</span><span><i class="k3"></i>ni primerno</span></p></section>
+<section class="card"><h2>Mraz in slana</h2><table class="vt"><thead><tr><th>Jutro</th><th>Zrak</th><th>Pri tleh</th><th>Ocena</th></tr></thead><tbody id="kmraz"></tbody></table><p class="note">Temperatura pri tleh je ocena iz oblačnosti in vetra. V kotanjah je lahko še hladneje.</p></section>
+<section class="card"><h2>Tla in voda</h2><dl class="garden" id="ktla"></dl></section>
+<section class="card"><h2>Bolezni v vinogradu in sadovnjaku</h2><div id="kbol"></div><p class="note" style="margin-top:8px">Ocena pove le, ali je vreme ugodno za okužbo. O škropljenju odločajte po uradnih napovedih na <a href="https://www.ivr.si/">ivr.si</a> in po pregledu rastlin.</p></section>
+<details class="card"><summary>Kako nastane ocena?</summary><div class="note"><p><b>Škropljenje:</b> zeleno je pri vetru do 7 km/h in 8 do 25°, brez dežja še tri ure zatem. Do 18 km/h je rumeno, ker so potrebne šobe za manjše zanašanje. Vedno velja navodilo na sredstvu. Med cvetenjem pazite na čebele.</p><p style="margin-top:8px"><b>Košnja:</b> upošteva dež v naslednjih 48 urah, roso in mokra tla. <b>Sušenje sena</b> upošteva, koliko vlage lahko zrak še sprejme. <b>Delo na njivi</b> upošteva dež in izhlapevanje zadnjih 7 dni. Težka tla se sušijo dlje, kot kaže ocena.</p><p style="margin-top:8px"><b>Bolezni:</b> peronospora po dežju in temperaturi (vsaj 10 mm in 10°), oidij po zaporednih toplih dneh, škrlup po trajanju omočenosti listja.</p><p style="margin-top:8px">Pragovi so okvirni, podatki pa so izračun modela Open-Meteo in ne meritve na vaši njivi.</p></div></details>
+<p class="note" id="kcas" style="padding:0 4px"></p></div></div>
 <div id="radar" role="tabpanel" aria-labelledby="t-radar" hidden><section class="card"><h2>Radar in zemljevidi</h2><div id="maps" role="group" aria-label="Vrsta zemljevida"></div>
 <div id="rbox"><img id="rimg" alt="Animirana radarska slika padavin nad Slovenijo (ARSO)"><p class="note" id="rnote" style="margin-top:8px"></p><p><a href="https://meteo.arso.gov.si/met/sl/weather/observ/radar/">Uradni radar ARSO</a></p></div>
 <div id="wbox" hidden></div><p class="note" id="wnote" style="margin-top:8px" hidden>Zemljevid Windy. Njegovih številk ni v izračunu napovedi, ker je dostop do njih plačljiv. <a href="https://www.windy.com/45.931/15.679?45.931,15.679,9">Odpri Windy</a></p></section></div>
@@ -244,7 +261,7 @@ const drawHours=(d,hrs)=>{const W=58,n=hrs.length,v=hrs.map(h=>h[1]),lo=Math.min
  let path='M'+p[0].join(' ');for(let i=1;i<n;i++){const c=(p[i-1][0]+p[i][0])/2;path+=`C${c} ${p[i-1][1]} ${c} ${p[i][1]} ${p[i].join(' ')}`}
  $('hgrid').innerHTML=hrs.map((h,i)=>`<div style="grid-row:1">${live&&!i?'Zdaj':+h[0].slice(11,13)+'.00'}${icon(h[2],h[5])}</div>`).join('')+`<svg id="hline" viewBox="0 0 ${n*W} 74" style="grid-row:2;grid-column:1/-1;width:${n*W}px;height:74px;margin:0" aria-hidden="true"><path d="${path}" fill="none" stroke="var(--warm)" stroke-width="2.500"/>${p.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="3.500" fill="var(--card)" stroke="var(--warm)" stroke-width="2"/><text x="${q[0]}" y="${q[1]-9}">${deg(v[i])}</text>`).join('')}</svg>`+hrs.map((h,i)=>`<small style="grid-row:3;grid-column:${i+1}"><span style="display:flex;align-items:flex-end;justify-content:center;height:26px"><i style="width:20px;border-radius:3px 3px 0 0;background:var(--cold);height:${h[4]>0?Math.max(3,Math.min(1,h[4]/3)*26):0}px"></i></span>${h[4]>=.05?num(h[4],1)+' mm':'suho'}${h[3]==null?'':'<br>'+num(h[3])+' %'}</small>`).join('')};
 // ===== Zavihki, zemljevidi, videz =====
-const TABS=['danes','dni','radar','nebo','vec'],MAPS=[['Radar ARSO',''],['Padavine','rain'],['Veter','wind'],['Oblaki','clouds'],['Temperatura','temp']];
+const TABS=['danes','dni','kmet','radar','nebo','vec'],MAPS=[['Radar ARSO',''],['Padavine','rain'],['Veter','wind'],['Oblaki','clouds'],['Temperatura','temp']];
 const tab=(k,move)=>{for(const t of TABS){$(t).hidden=t!=k;const b=$('t-'+t);b.setAttribute('aria-selected',t==k);b.tabIndex=t==k?0:-1}if(move){scrollTo(0,0);try{window.history.replaceState(null,'','#'+k)}catch{}}if(k=='nebo')drawSky()};
 TABS.forEach((k,i)=>{const b=$('t-'+k);b.onclick=()=>tab(k,1);b.onkeydown=e=>{const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){const q=TABS[(i+s+5)%5];tab(q,1);$('t-'+q).focus()}}});
 const showMap=o=>{[...$('maps').children].forEach((b,i)=>b.setAttribute('aria-pressed',MAPS[i][1]==o));$('rbox').hidden=!!o;$('wbox').hidden=$('wnote').hidden=!o;$('wbox').replaceChildren();if(!o)return;
@@ -297,6 +314,50 @@ const drawNovo=d=>{const s=povzetek(d);$('pov').hidden=!s;$('pov').textContent=s
  const v=(d.ver||[]).filter(q=>q.d<local().slice(0,10)),y=loc(new Date(Date.parse(local().slice(0,10)+'T12:00Z')-864e5)).slice(0,10),f=v[0];$('verbox').hidden=!f;if(!f)return;const nm=f.d==y?'Včeraj':`${+f.d.slice(8)}. ${+f.d.slice(5,7)}.`,e=v.reduce((a,q)=>a+q.e,0)/v.length;
  $('verh').textContent=`${nm}: napoved se je zmotila za ${num(f.e,1)}°`;
  $('ver').innerHTML=`<p>Dan prej je bilo napovedano od ${deg(f.f[0])} do ${deg(f.f[1])}, izmerjeno pa od ${deg(f.o[0])} do ${deg(f.o[1])}.</p>${f.b?`<p class="note">Najbližje je bil vir ${label(f.b[0])}, napaka ${num(f.b[1],1)}°.</p>`:''}<table class="vt" style="margin-top:12px"><thead><tr><th>Dan</th><th>Napoved</th><th>Izmerjeno</th><th>Napaka</th></tr></thead><tbody>${v.map(q=>`<tr><td>${dt(q.d).toLocaleDateString('sl-SI',{weekday:'short'})} ${+q.d.slice(8)}. ${+q.d.slice(5,7)}.</td><td>${deg(q.f[0])} do ${deg(q.f[1])}</td><td>${deg(q.o[0])} do ${deg(q.o[1])}</td><td>${num(q.e,1)}°</td></tr>`).join('')}</tbody></table><p class="note">${v.length>1?`Povprečna napaka teh dni je ${num(e,1)}°. `:''}Velja za Cerklje ob Krki, kjer je najbližja uradna meritev. Upoštevane so napovedi, izdane dan prej, sestavljene z današnjimi utežmi virov, in meritve vsake 3 ure. Napaka je povprečje teh ur.</p>`};
+// ===== Kmetija: vrstica je [ura, temperatura, vlaga, dež, možnost dežja, veter, sunki, oblačnost, izhlapevanje, primanjkljaj vlage, tla]. Pragovi so okvirni =====
+const KM=(()=>{const T=1,RH=2,P=3,PP=4,W=5,G=6,C=7,ET=8,V=9,S=10,hr=q=>+q[0].slice(11,13),day=q=>q[0].slice(0,10),sum=(a,k)=>a.reduce((x,q)=>x+(q[k]||0),0),avg=(a,k)=>a.length?sum(a,k)/a.length:null,
+ inn=(D,a,b)=>{const m=D.slice(5,10);return m>=a&&m<=b};
+// Voda v zgornji plasti tal v mm: dež prilije, izhlapevanje in odtekanje jemljeta
+const wet=H=>{let w=0;return H.map(q=>w=Math.min(35,Math.max(0,w*.992+(q[P]||0)-(q[ET]||0))))};
+const OPR=[['Škropljenje','01-01','12-31','',(H,i)=>{const q=H[i],n=sum(H.slice(i+1,i+4),P);return q[P]>=.1?[3,'dež']:n>=.2?[3,'dež kmalu zatem']:q[W]>18?[3,'premočan veter']:q[T]>25?[3,'prevroče']:q[T]<5?[3,'prehladno']:q[W]>7?[2,'veter']:q[G]>30?[2,'sunki vetra']:q[T]<8?[2,'hladno']:q[PP]>=40?[2,'možen dež']:q[RH]<40?[2,'suh zrak']:[1]}],
+ ['Košnja','04-15','10-15','od sredine aprila do sredine oktobra',(H,i,w)=>{const q=H[i],a=sum(H.slice(i,i+24),P),b=sum(H.slice(i,i+48),P);return q[P]>=.1?[3,'dež']:a>=2?[3,'dež v 24 urah']:w[i]>12?[3,'premokra tla']:b>=2?[2,'dež v 48 urah']:q[RH]>=85?[2,'rosa ali visoka vlaga']:w[i]>5?[2,'vlažna tla']:[1]}],
+ ['Sušenje sena','05-01','09-30','od maja do septembra',(H,i)=>{const q=H[i];return q[P]>=.1?[3,'dež']:q[V]<.4?[3,'prevlažen zrak']:q[V]<.8?[2,'počasno sušenje']:q[PP]>=50?[2,'možen dež']:[1]}],
+ ['Delo na njivi','01-01','12-31','',(H,i,w)=>{const q=H[i];return q[P]>=.3?[3,'dež']:w[i]>12?[3,'premokra tla']:q[S]!=null&&q[S]<=0?[2,'zmrznjena tla']:w[i]>5?[2,'vlažna tla']:q[P]>=.1?[2,'rahel dež']:[1]}]];
+// Najdaljši niz ur z isto oceno
+const run=(c,v)=>{let b=null;for(let i=0;i<c.length;i++){if(c[i].v!=v)continue;let j=i;while(j+1<c.length&&c[j+1].v==v)j++;if(!b||j-i>b[1]-b[0])b=[i,j];i=j}return b},top=a=>{const o={};a.filter(Boolean).forEach(x=>o[x]=(o[x]||0)+1);return Object.keys(o).sort((x,y)=>o[y]-o[x])[0]||''};
+const ops=(H,D,now)=>{const w=wet(H);return OPR.map(([n,a,b,sez,f])=>{if(!inn(D,a,b))return{n,off:sez};const c=[];for(let u=6;u<22;u++){const i=H.findIndex(q=>day(q)==D&&hr(q)==u);if(i<0||H[i][0].slice(0,13)<now.slice(0,13)){c.push({u,v:0});continue}const[v,z]=f(H,i,w);c.push({u,v,z})}
+ const g=run(c,1),y=run(c,2),t=(r,x)=>`${x} od ${c[r[0]].u}. do ${c[r[1]].u+1}. ure`,Z=(v,r)=>top((r?c.slice(r[0],r[1]+1):c).filter(q=>q.v==v).map(q=>q.z));
+ return{n,c,t:!c.some(q=>q.v)?'Za ta dan je prepozno':g?t(g,'Primerno'):y?`${t(y,'Pogojno')}: ${Z(2,y)}`:`Ni primerno: ${Z(3)}`}})};
+// Prvi trije suhi dnevi zapored z dovolj sušenja
+const seno=(H,D)=>{const ds=[...new Set(H.map(day))].filter(x=>x>=D),ok=x=>{const q=H.filter(h=>day(h)==x);return q.length>=20&&sum(q,P)<.5&&Math.max(...q.map(h=>h[PP]||0))<50};for(let i=0;i+2<ds.length;i++){const k=ds.slice(i,i+3);if(k.every(ok)&&sum(H.filter(h=>k.includes(day(h))),ET)>=7.5)return k}return null};
+// Zjutraj pri tleh: jasno in mirno do 3,5° hladneje kot v zraku
+const tla=(H,D,lo)=>{const q=H.filter(h=>day(h)==D&&hr(h)<8);if(!q.length)return lo-2;const c=avg(q,C),w=avg(q,W);return lo-(c<35&&w<8?3.5:c<70&&w<12?2:1)};
+const LV=['majhna','zmerna','povečana'],MILLS=[41,41,35,30,28,21,18,15,13,12,11,9,8,8,7,7,6,6,6,6,6,6,6,6,6,8,11];
+const bol=(H,D,now)=>{const n=H.findIndex(q=>q[0].slice(0,13)>=now.slice(0,13)),X=H.slice(Math.max(0,n-48),n+72),o=[];
+ if(inn(D,'04-20','08-31')){let l=0;for(let i=0;i+24<=X.length;i++){const q=X.slice(i,i+24),r=sum(q,P);if(avg(q,T)>=10)l=Math.max(l,r>=10?2:r>=5?1:0)}o.push(['Peronospora trte',l])}
+ if(inn(D,'05-01','08-31')){let m=0,k=0;for(const x of new Set(X.map(day))){let b=0,r=0;for(const q of X.filter(h=>day(h)==x)){r=q[T]>=21&&q[T]<=30?r+1:0;b=Math.max(b,r)}k=b>=6?k+1:0;m=Math.max(m,k)}o.push(['Oidij trte',m>=3?2:m==2?1:0])}
+ if(inn(D,'03-15','07-15')){let l=0,a=-1,e=-1;const end=()=>{if(a<0)return;const q=X.slice(a,e+1),t=Math.round(avg(q,T));if(sum(q,P)>=.2&&t>=1){const z=q.length/(MILLS[Math.min(26,t)]);l=Math.max(l,z>=1?2:z>=.7?1:0)}a=-1};X.forEach((q,i)=>{if(q[P]>=.1||q[RH]>=90){if(a>=0&&i-e>4)end();if(a<0)a=i;e=i}});end();o.push(['Jablanov škrlup',l])}
+ return o.map(q=>[q[0],LV[q[1]]])};
+return{ops,seno,tla,bol,wet,sum,avg,inn,day,P,ET,S}})();
+let KD=0;const drawKmet=d=>{const g=d.garden?.v==2?d.garden:null,now=local(),D=now.slice(0,10),H=g?.h||[],i0=H.findIndex(q=>q[0].slice(0,13)>=now.slice(0,13)),ok=i0>=0&&H.length-i0>=24;$('kni').hidden=ok;$('kvse').hidden=!ok;if(!ok){$('kpoz').hidden=true;return}
+ const ds=[...new Set(H.map(KM.day))].filter(x=>x>=D).slice(0,4);KD=Math.min(KD,ds.length-1);const X=ds[KD];
+ $('kdni').innerHTML=ds.map((x,i)=>`<button type="button" aria-pressed="${i==KD}">${i?i==1?'Jutri':cap(dt(x).toLocaleDateString('sl-SI',{weekday:'short'})):'Danes'}</button>`).join('');[...$('kdni').children].forEach((b,i)=>b.onclick=()=>{KD=i;drawKmet(d);$('kdni').children[i].focus()});
+ const O=KM.ops(H,X,now),sn=KM.inn(D,'05-01','09-30')?KM.seno(H,D):undefined;
+ $('kop').innerHTML=O.map(o=>`<div class="kop"><b>${o.n}</b>${o.off?`<p class="note">Zunaj sezone, ocena velja ${o.off}.</p>`:`<p>${o.t}</p><div class="ktr" aria-hidden="true">${o.c.map(q=>`<i class="k${q.v}"></i>`).join('')}${[6,9,12,15,18,21].map(u=>`<small>${u}</small>`).join('')}</div>`}${o.n=='Sušenje sena'&&sn!==undefined?`<p class="note">${sn?`Trije suhi dnevi zapored: ${dt(sn[0]).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'})} – ${dt(sn[2]).toLocaleDateString('sl-SI',{weekday:'long',day:'numeric',month:'numeric'})}`:'V naslednjih dneh ni treh dovolj suhih dni zapored.'}</p>`:''}</div>`).join('');
+ // mraz: najnižja iz popravljene napovedi, enako kot v zavihku 20 dni
+ const M=d.days.filter(x=>x[1]!=null&&(x[0]>D||x[0]==D&&+now.slice(11,13)<9)).slice(0,5).map(x=>{const lo=Math.min(x[1],d.arso?.[x[0]]?.[0]??99);return{d:x[0],lo,t:KM.tla(H,x[0],lo)}});
+ $('kmraz').innerHTML=M.map(q=>`<tr><td>${cap(dayName(q.d))}</td><td>${deg(q.lo)}</td><td>${deg(q.t)}</td><td><b>${q.lo<=0?'zmrzal':q.t<=0?'možna slana':'brez'}</b></td></tr>`).join('');
+ const spr=KM.inn(D,'03-15','05-25'),jes=KM.inn(D,'09-10','11-05'),z=spr||jes?M.find(q=>q.t<=0):null;$('kpoz').hidden=!z;if(z){$('kpozh').textContent=`${z.lo<=0?'Nevarnost pozebe':'Možna slana'}: ${dayName(z.d)} zjutraj`;$('kpozt').textContent=`V zraku okoli ${deg(z.lo)}, pri tleh okoli ${deg(z.t)}. ${spr?'Zaščitite cvetoče sadje, mlade poganjke trte in sadike.':'Pospravite ali pokrijte občutljive pridelke.'}`}
+ // tla in voda
+ const pa=H.slice(Math.max(0,i0-168),i0),r7=KM.sum(pa,KM.P),e7=KM.sum(pa,KM.ET),r3=KM.sum(H.slice(i0,i0+72),KM.P),w=KM.wet(H)[i0],s=H[i0][KM.S],s3=KM.avg(H.slice(i0,i0+72).filter(q=>q[KM.S]!=null),KM.S),b=r7-e7,gd=d.gdd,out=[];
+ out.push(['Temperatura tal, 6 cm',num(s,1)+'°',s3==null?'':`Povprečje naslednjih 3 dni ${num(s3,1)}°. ${s3>=10?'Dovolj toplo za koruzo in krompir.':s3>=8?'Dovolj za krompir, za koruzo še prehladno.':'Prehladno za krompir (8°) in koruzo (10°).'}`]);
+ out.push(['Prevoznost njive',w>12?'Slaba':w>5?'Pogojna':'Dobra',w>12?'Tla so verjetno premokra za traktor.':w>5?'Tla so vlažna, preverite na njivi.':'Zgornja plast je verjetno dovolj suha.']);
+ out.push(['Vodna bilanca, 7 dni',(b>0?'+':'')+num(b)+' mm',`Dež ${num(r7,1)} mm, izhlapelo ${num(e7,1)} mm.`]);
+ out.push(['Zalivanje',!KM.inn(D,'04-01','09-30')?'Zunaj sezone':b<-15&&r3<8?'Priporočljivo':b<-8&&r3<5?'Preverite tla':'Ni potrebno',`V naslednjih 3 dneh pričakovano ${num(r3,1)} mm dežja.`]);
+ if(gd)out.push(['Vsota temperatur nad 10°',num(gd.s)+'°',gd.live?`Od 1. aprila ${gd.y}. Pove, kako daleč je razvoj trte in koruze.`:`Sezona ${gd.y}, od 1. aprila do 31. oktobra.`]);
+ $('ktla').innerHTML=out.map(q=>`<div><dt>${q[0]}</dt><dd>${q[1]}</dd><p class="note">${q[2]}</p></div>`).join('');
+ const B=KM.bol(H,D,now);$('kbol').innerHTML=B.length?`<dl class="nvd">${B.map(q=>`<div><dt>${q[0]}</dt><dd>${cap(q[1])}</dd></div>`).join('')}</dl>`:'<p>Zunaj sezone. Ocena deluje od sredine marca do konca avgusta.</p>';
+ $('kcas').textContent=`Podatki za kmetijo so iz ${stamp(g.at)}. Primerne ure so prikazane le za štiri dni, ker so naprej preveč nezanesljive.`};
 const draw=(d0,note)=>{const d=ogled(d0);
  const n=d.now,today=local().slice(0,10);
  $('sky').className=(n.day?'':'night ')+(['sun','part'].includes(n.k)?'':'gray');
@@ -319,13 +380,8 @@ const draw=(d0,note)=>{const d=ogled(d0);
  $('days').innerHTML=ds.map(x=>{const t=dt(x[0]),a=d.arso?.[x[0]],s=x[7]||a&&[a[3],a[4]],c=compare(d,x);
  const rows=[s&&['Sonce',`${hm(s[0])} do ${hm(s[1])}`],x[8]!=null&&['UV-indeks',num(x[8])],x[9]!=null&&['Prevladujoč veter',DIR[Math.round(x[9]/45)%8]],c&&!x[11]&&['Zanesljivost',cap(c.word)],x[11]&&['Možen razpon najvišje',`${deg(x[11][0])} do ${deg(x[11][1])}`],['Uporabljen vir',x[11]?'Ansambel NOAA GEFS':x[10]?(x[10].length>1?`Povprečje ${x[10].length} virov, največ ${label(x[10][0])}`:label(x[10][0])):d.src=='om'?'Open-Meteo':d.src=='arso'||x[3]==null?'ARSO, Brežice':'Shranjena napoved']].filter(Boolean).map(q=>`<div><dt>${q[0]}</dt><dd>${q[1]}</dd></div>`).join('');
  return (x[0]==trend?'<li class="note" style="padding:16px 0 10px">Od tu naprej je napoved le okvirna. Kaže trend, ne vremena za posamezen dan.</li>':'')+`<li><details data-d="${x[0]}"${open.includes(x[0])?' open':''}><summary><div><b>${cap(dayName(x[0]))}</b><small>${t.getDate()}. ${t.getMonth()+1}.</small></div>${x[6]?icon(x[6]):'<span></span>'}<div><div class="range"><span>${deg(x[1])}</span><div class="track"><i style="left:${(x[1]-lo)/span*100}%;right:${100-(x[2]-lo)/span*100}%"></i></div><span>${deg(x[2])}</span></div><small>${[x[3]!=null&&`Padavine ${num(x[3])} %${x[4]>0?', '+num(x[4],1)+' mm':''}`,x[3]==null&&x[4]!=null&&`Padavine ${num(x[4],1)} mm`,x[5]!=null&&`sunki do ${num(x[5])} km/h`].filter(Boolean).join(', ')}</small></div></summary><dl class="more">${rows}${c?`<div class="all"><dt>Najvišja temperatura in padavine po virih</dt><dd class="src">${c.v.map(q=>`<span>${q[0]}</span><span>${deg(q[1])}</span><span>${num(q[2],1)} mm</span>`).join('')}</dd></div>`:''}</dl></details></li>`}).join('')}
- // vrt
- const g=d.garden,cold=ds.filter(x=>x[0]>today||+local().slice(11,13)<9).slice(0,5).map(x=>[x[0],Math.min(x[1],d.arso?.[x[0]]?.[0]??99)]).find(x=>x[1]<=3),out=[];
- if(ds.length)out.push(['Slana',cold?cap(dayName(cold[0])):'Ni pričakovana',cold?`Najnižja okoli ${deg(cold[1])}. ${cold[1]<=0?'Pozeba občutljivih rastlin je verjetna.':'Pri tleh je lahko pod ničlo.'}`:'V naslednjih petih dneh ostane nad 3°.']);
- if(g){out.push(['Tla, 6 cm',num(g.soil,1)+'°','Izračun modela'],['Dež v zadnjih 7 dneh',num(g.rain7,1)+' mm','Izračun modela'],['Škropljenje',g.spray?cap(dayName(g.spray[0])):'Ni primernega časa',g.spray?`Od ${g.spray[1]}. do ${g.spray[2]}. ure`:'V naslednjih petih dneh'])}
+ drawKmet(d);
  drawSources(d);drawStorm(d);
- $('gardens').hidden=!out.length;
- $('garden').innerHTML=out.map(q=>`<div><dt>${q[0]}</dt><dd>${q[1]}</dd><p class="note">${q[2]}</p></div>`).join('')+(g?'<p class="note" style="grid-column:1/-1">Za škropljenje štejejo vsaj tri suhe ure podnevi, tri suhe ure zatem, veter do 15 km/h in 8 do 25°. Vedno upoštevajte navodila sredstva.</p>':'');
  // opozorila
  const w=d.warn,own=[];
  for(const x of (d.raw||ds).filter(x=>x[0]>=today).slice(0,3)){const nm=dayName(x[0]);if(x[5]>=60)own.push(`${nm}: sunki do ${num(x[5])} km/h`);if(x[6]=='storm')own.push(`${nm}: nevihte`);if(x[6]=='snow')own.push(`${nm}: sneg`);if(x[4]>=30)own.push(`${nm}: ${num(x[4])} mm padavin`)}
@@ -471,10 +527,14 @@ const nowcast=async z=>{const[t,o]=[...z.q.cerklje].sort((a,b)=>a[0]<b[0]?1:-1)[
  const u=rank({score:z.s.temp},1).filter(q=>NAMES[q[0]]).slice(0,TOP),ks=u.length?u:[['best_match',{e:1,hi:0,lo:0}]],day=+t.slice(11,13)>=8&&+t.slice(11,13)<18;
  const v=(await Promise.allSettled(ks.map(async q=>{const h=(await get('https://api.open-meteo.com/v1/forecast?latitude=45.9&longitude=15.53&timezone=GMT&hourly=temperature_2m&past_hours=4&forecast_hours=1&models='+q[0])).hourly,f=col(h,'temperature_2m',q[0])[h.time.indexOf(t)];return f==null?null:{w:wt(q),f:f-(day?q[1].hi:q[1].lo)}}))).map(x=>x.value).filter(Boolean),f=mean(v,q=>q.f);
  if(f==null)return null;const x=Math.max(-3,Math.min(3,(o-f)*.7));return Math.abs(x)<.3?null:x};
-const garden=async()=>{const j=await get(OM+'&past_days=7&forecast_days=5&daily=precipitation_sum&hourly=soil_temperature_6cm,temperature_2m,precipitation,wind_speed_10m'),h=j.hourly,now=local(),i0=Math.max(0,h.time.findIndex(t=>t>=now.slice(0,13)));
- const ok=i=>h.precipitation[i]<.1&&h.wind_speed_10m[i]<=15&&h.temperature_2m[i]>=8&&h.temperature_2m[i]<=25,hr=i=>+h.time[i].slice(11,13),dry=i=>[0,1,2].every(k=>(h.precipitation[i+k]??1)<.1);
- let spray=null;for(let i=i0+1;i<h.time.length&&!spray;i++){let e=i;while(e<h.time.length&&hr(e)>=7&&hr(e)<19&&ok(e))e++;while(e-i>=3&&!dry(e))e--;if(e-i>=3)spray=[h.time[i],hr(i),hr(e-1)+1]}
- return{soil:h.soil_temperature_6cm[i0],rain7:j.daily.precipitation_sum.slice(0,7).reduce((a,b)=>a+(b||0),0),spray}};
+const garden=()=>cached('kmetija',30,async()=>{const N=['temperature_2m','relative_humidity_2m','precipitation','precipitation_probability','wind_speed_10m','wind_gusts_10m','cloud_cover','et0_fao_evapotranspiration','vapour_pressure_deficit','soil_temperature_6cm'],h=(await get(OM+'&past_days=7&forecast_days=6&hourly='+N)).hourly;
+ // dež, možnost dežja, sunki in izhlapevanje veljajo za uro pred časom, zato se premaknejo na začetek svoje ure
+ return{v:2,at:local(),h:h.time.slice(0,-1).map((t,i)=>[t,...N.map((n,k)=>h[n][[2,3,5,7].includes(k)?i+1:i]??null)])}});
+// Vsota temperatur od 1. aprila; arhiv zamuja nekaj dni, zadnji teden doda napoved
+const gdd=async g=>{const D=local().slice(0,10),live=D>=D.slice(0,4)+'-04-10'&&D<=D.slice(0,4)+'-10-31',y=+D.slice(0,4)-(D.slice(5)<'04-10'?1:0),w=new Date(Date.parse(D+'T12:00Z')-7*864e5).toISOString().slice(0,10),end=w<y+'-10-31'?w:y+'-10-31',f=(a,b)=>Math.max(0,(a+b)/2-10);
+ if(live&&!g)throw Error('vsota');let s=end<y+'-04-01'?0:await cached('vsota-'+end,1440,async()=>{const q=(await get(`https://archive-api.open-meteo.com/v1/archive?latitude=45.9313&longitude=15.6786&elevation=220&timezone=Europe%2FLjubljana&start_date=${y}-04-01&end_date=${end}&daily=temperature_2m_max,temperature_2m_min`)).daily;let x=0,no=0;q.time.forEach((t,i)=>{const a=q.temperature_2m_max[i],b=q.temperature_2m_min[i];a==null||b==null?no++:x+=f(a,b)});if(no>3)throw Error('arhiv');return x});
+ try{for(let i=localStorage.length;i--;){const k=localStorage.key(i);if(k.startsWith(KEY+'-vsota-')&&!k.endsWith(end))localStorage.removeItem(k)}}catch{}
+ const by={};for(const q of g?.h||[]){const t=q[0].slice(0,10);if(t>end&&t<D&&t<=y+'-10-31'&&q[1]!=null)(by[t]??=[]).push(q[1])}for(const t in by)s+=f(Math.max(...by[t]),Math.min(...by[t]));return{s,y,live}};
 const akind=s=>/TS/.test(s)?'storm':/SN/.test(s)?'snow':/RA|DZ/.test(s)?'rain':/(mod|heavy)FG/.test(s)?'fog':/^clear/.test(s)?'sun':/^(partCloudy|mostClear)/.test(s)?'part':'cloud';
 const arso=async()=>{const j=await get('https://vreme.arso.gov.si/api/1.0/location/?location=Bre%C5%BEice&format=json'),days=j.forecast24h.features[0].properties.days,map={},v=n=>n===''||n==null?null:+n;
  const list=days.map(d=>{const q=d.timeline[0];map[d.date]=[v(q.tnsyn),v(q.txsyn),v(q.tp_24h_acc),d.sunrise.slice(11,16),d.sunset.slice(11,16),v(q.ffmax_val),akind(q.clouds_icon_wwsyn_icon)];return[d.date,v(q.tnsyn),v(q.txsyn),null,v(q.tp_24h_acc),v(q.ffmax_val),akind(q.clouds_icon_wwsyn_icon)]});
@@ -495,16 +555,16 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.at>SAVED.at&&s.days)da
 const load=async()=>{if(busy)return;busy=true;last=Date.now();$('refresh').disabled=true;$('status').textContent='Nalagam sprotne podatke …';
  // meritev pride prva in takoj popravi prikazano temperaturo
  meas().then(m=>{if(busy&&m){data={...data,meas:m};draw(data,'Nalagam sprotne podatke …')}}).catch(()=>{});
- const[a,b,c0,g,r,w,m,e,z,dh,st,nev0]=(await Promise.allSettled([main(),soon(),models(),garden(),arso(),warn(),meas(),ensemble(),history().then(async q=>({q,s:await verify(q)})),dhmz(),storms(),NV.load(KRAJ,KEY,'arso/nevihte.csv',k=>k=='kapele')])).map(x=>x.status=='fulfilled'?x.value:null);
+ const kmp=garden();const[a,b,c0,g,r,w,m,e,z,dh,st,nev0,gd]=(await Promise.allSettled([main(),soon(),models(),kmp,arso(),warn(),meas(),ensemble(),history().then(async q=>({q,s:await verify(q)})),dhmz(),storms(),NV.load(KRAJ,KEY,'arso/nevihte.csv',k=>k=='kapele'),kmp.catch(()=>null).then(gdd)])).map(x=>x.status=='fulfilled'?x.value:null);
  const base=a||r?.view,c=c0||dh?{...c0,...(dh&&{dhmz:dh})}:null;
   const newest=p=>{const q=z&&[...z.q[p]].sort((a,b)=>a[0]<b[0]?1:-1)[0];return q&&Date.now()-Date.parse(q[0]+'Z')<108e5?q:null};
   const near=z?{cerklje:[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).sort((a,b)=>a[0]<b[0]?-1:1),rest:[['Krapina','krapina'],['Rogaška Slatina','rogaska']].map(q=>[q[0],newest(q[1])]).filter(q=>q[1]).map(q=>[q[0],...q[1]])}:null;
-  const state=[['Open-Meteo, osnovna napoved',a],['Open-Meteo, padavine na 15 minut',b],[`Open-Meteo, modeli (${Object.keys(c0||{}).length} od ${Object.keys(NAMES).length})`,c0],['NOAA GEFS, 17. do 20. dan',e],['ARSO, napoved',r],['ARSO, opozorila',w],['ARSO, meritve',m],['DHMZ, napoved',dh],['Open-Meteo, neurja',st],['Open-Meteo, vzporedne napovedi neviht',nev0?.e],['Ocena točnosti',z]].map(q=>[q[0],!!q[1]]);
+  const state=[['Open-Meteo, osnovna napoved',a],['Open-Meteo, padavine na 15 minut',b],[`Open-Meteo, modeli (${Object.keys(c0||{}).length} od ${Object.keys(NAMES).length})`,c0],['NOAA GEFS, 17. do 20. dan',e],['ARSO, napoved',r],['ARSO, opozorila',w],['ARSO, meritve',m],['DHMZ, napoved',dh],['Open-Meteo, neurja',st],['Open-Meteo, kmetija',g],['Open-Meteo, vzporedne napovedi neviht',nev0?.e],['Ocena točnosti',z]].map(q=>[q[0],!!q[1]]);
  const nev=nev0||data.nev||null,storm=st||(data.storm&&age(data.storm.at)<=6?data.storm:null),keep=a?null:keepable();
- if(keep){const h=keep.hours[0];data={...keep,kept:true,delta:null,now:{t:h[1],k:h[2],txt:TXT[h[2]],day:h[5],hum:h[7],wind:h[8],feel:h[9]},arso:r?.map||keep.arso,warn:w||keep.warn,meas:m||keep.meas,ver:z?.s.ver||keep.ver,near,state,storm,nev};draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
+ if(keep){const h=keep.hours[0];data={...keep,kept:true,...(g&&{garden:g}),...(gd&&{gdd:gd}),delta:null,now:{t:h[1],k:h[2],txt:TXT[h[2]],day:h[5],hum:h[7],wind:h[8],feel:h[9]},arso:r?.map||keep.arso,warn:w||keep.warn,meas:m||keep.meas,ver:z?.s.ver||keep.ver,near,state,storm,nev};draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
  else if(base){let delta=null;try{if(a&&z)delta=await nowcast(z)}catch{}
   const end=base.days[base.days.length-1][0],h24=z&&[...z.q.cerklje].filter(q=>Date.parse(q[0]+'Z')>Date.now()-864e5).map(q=>q[1]);
-  data=choose({near,state,storm,nev,...base,days:base.days.filter(x=>x[1]!=null&&x[2]!=null).concat((e||[]).filter(x=>x[0]>end)).slice(0,20),score:z?.s.temp||null,rain:z?.s.rain||null,ver:z?.s.ver||data.ver||null,delta,hist24:h24?.length?[Math.min(...h24),Math.max(...h24),h24.length]:null,arsoHours:r?.view.hours,soon:b,models:c,garden:g,arso:r?.map||null,warn:w||data.warn,meas:m});draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
+  data=choose({near,state,storm,nev,...base,days:base.days.filter(x=>x[1]!=null&&x[2]!=null).concat((e||[]).filter(x=>x[0]>end)).slice(0,20),score:z?.s.temp||null,rain:z?.s.rain||null,ver:z?.s.ver||data.ver||null,delta,hist24:h24?.length?[Math.min(...h24),Math.max(...h24),h24.length]:null,arsoHours:r?.view.hours,soon:b,models:c,garden:g||(data.garden?.v==2?data.garden:null),gdd:gd||data.gdd||null,arso:r?.map||null,warn:w||data.warn,meas:m});draw(data);try{localStorage.setItem(KEY,JSON.stringify(data))}catch{}}
  else{if(m)data={...data,meas:m};draw({...data,storm,nev,warn:w||data.warn},navigator.onLine===false?null:`Sprotni podatki tu niso dosegljivi. Prikazana je napoved, shranjena ${stamp(data.at)}`)}
  $('rimg').src='https://meteo.arso.gov.si/uploads/probase/www/observ/radar/si0-rm-anim.gif?t='+Math.floor(Date.now()/3e5);
  busy=false;$('refresh').disabled=false;look()};
