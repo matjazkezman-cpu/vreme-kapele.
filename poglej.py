@@ -1,12 +1,18 @@
-import urllib.request as U,urllib.parse as P,json,re,collections
-B='https://ipi.eprostor.gov.si/wfs-si-mnvp-ua/wfs?'
-def g(**k):
+import urllib.request as U,urllib.parse as P,re,http.cookiejar as C
+o=U.build_opener(U.HTTPCookieProcessor(C.CookieJar()))
+def g(u):
     try:
-        r=U.urlopen(U.Request(B+P.urlencode(k),headers={'User-Agent':'narocila-vrata (github.com/matjazkezman-cpu)'}),timeout=120);return r.read().decode('utf8','replace')
-    except Exception as e:return 'NAPAKA %r %s'%(e,getattr(e,'read',lambda:b'')()[:600])
-c=g(service='WFS',version='2.0.0',request='GetCapabilities');print('CAP',len(c),re.findall(r'<(?:wfs:)?Name>([^<]+)',c)[:20],re.findall(r'(?:AccessConstraints|Fees)>([^<]+)',c),re.findall(r'CountDefault.*?DefaultValue>(\d+)',c,re.S))
-T='SI.MOP.GRAD:UPRAVNI_AKTI'
-for t in re.findall(r'<(?:wfs:)?Name>([^<]+)',c)[:4]:
-    print('OPIS',t,re.findall(r'name="(\w+)"[^>]*type="([^"]+)"',g(service='WFS',version='2.0.0',request='DescribeFeatureType',typeNames=t)))
-    print('N',re.findall(r'numberMatched="(\d+)"',g(service='WFS',version='2.0.0',request='GetFeature',typeNames=t,resultType='hits')))
-    j=g(service='WFS',version='2.0.0',request='GetFeature',typeNames=t,count=3,outputFormat='application/json');print('VZOREC',j[:2500])
+        r=o.open(U.Request(u,headers={'User-Agent':'narocila-vrata (github.com/matjazkezman-cpu)'}),timeout=60);return r.read().decode('utf8','replace')
+    except Exception as e:return 'NAPAKA %r'%e
+B='https://pis.eprostor.gov.si'
+print('ROBOTS',repr(g(B+'/robots.txt')[:600]))
+h=g(B+'/pis-ua-jv/seznam.html?lang=sl');print('STRAN',len(h))
+js=re.findall(r'<script[^>]+src="([^"]+)"',h);print('JS',js)
+S=[('inline',x) for x in re.findall(r'<script[^>]*>(.*?)</script>',h,re.S) if len(x)>40]
+for u in js:
+    if any(k in u for k in('jquery','bootstrap','popper')):continue
+    S.append((u,g(U.urljoin(B+'/pis-ua-jv/seznam.html',u) if hasattr(U,'urljoin') else P.urljoin(B+'/pis-ua-jv/seznam.html',u))))
+for n,x in S:
+    for m in re.finditer(r'(ajax|\$\.post|\$\.get|fetch\(|url\s*:|\.json|/api/|/rest/)',x):
+        s=x[max(0,m.start()-150):m.end()+350].replace('\n',' ')
+        if len(x)<200000:print('KODA',n[-40:],re.sub(r'\s+',' ',s))
